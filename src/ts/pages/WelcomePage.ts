@@ -29,7 +29,7 @@ export class WelcomePage implements Page {
             const card = Controls.createElement(column, "section", "card h-100");
             const body = Controls.createDiv(card, "card-body");
             Controls.createHeading(body, 2, "h5", locale.translate(`WELCOME_${feature}_TITLE`));
-            Controls.createParagraph(body, feature === "BACKUP" || feature === "PHOTOS" ? "" : "mb-0", locale.translate(`WELCOME_${feature}_TEXT`));
+            Controls.createParagraph(body, feature === "BACKUP" || feature === "PHOTOS" || feature === "GAMES" ? "" : "mb-0", locale.translate(`WELCOME_${feature}_TEXT`));
             if (feature === "BACKUP") {
                 Controls.createAnchor(body, "password-backup.html", locale.translate("PASSWORD_BACKUP_OPEN"), "card-link");
             } else if (feature === "PHOTOS") {
@@ -37,7 +37,9 @@ export class WelcomePage implements Page {
                 Controls.createAnchor(links, "/slideshow/", locale.translate("WELCOME_PHOTOS_SLIDESHOW"));
                 Controls.createAnchor(links, "/photoframe/", locale.translate("WELCOME_PHOTOS_PHOTOFRAME"));
             } else if (feature === "GAMES") {
-                Controls.createAnchor(body, "/tetrisarcade/", locale.translate("GAMES_TETRIS_ARCADE"), "card-link");
+                const links = Controls.createDiv(body, "d-flex flex-wrap column-gap-3 row-gap-2");
+                Controls.createAnchor(links, "/tetrisarcade/", locale.translate("GAMES_TETRIS_ARCADE"));
+                Controls.createAnchor(links, "/tetrisclassic/", locale.translate("GAMES_TETRIS_CLASSIC"));
             }
         }
         Controls.createAnchor(main, "manual.html", locale.translate("USER_MANUAL"), "btn btn-outline-secondary mt-4");

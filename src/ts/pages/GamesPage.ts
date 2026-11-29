@@ -19,7 +19,7 @@ export class GamesPage implements Page {
         const col5: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
         this.createGamesCard(col5, pageContext, "/images/markdown/welcome/tetris-arcade.png", "GAMES_TETRIS_ARCADE", "/tetrisarcade/");
         const col6: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
-        this.createGamesCard(col6, pageContext, "/images/markdown/welcome/tetris-classic.png", "GAMES_TETRIS_CLASSIC", "/tetris?nomenu=true");
+        this.createGamesCard(col6, pageContext, "/images/markdown/welcome/tetris-classic.png", "GAMES_TETRIS_CLASSIC", "/tetrisclassic/");
     }
 
     private createGamesCard(parent: HTMLDivElement, pageContext: PageContext, image: string, cardTitle: string, btnUrl: string) {
