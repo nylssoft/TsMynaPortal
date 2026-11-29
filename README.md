@@ -6,7 +6,7 @@ This repository contains the browser application, built with TypeScript, Bootstr
 
 ## Getting started
 
-The welcome page is available in English and German. Returning users can **Sign in**; family and friends who do not yet have access can choose **Request an account**. Requests require approval before registration. The **Photos** card links to the slideshow and digital photo frame. The welcome page's **Games** card links to Tetris Arcade at `/tetrisarcade/` and Tetris Classic at `/tetrisclassic/`, both also available on the **Games** page. Most tools are on the signed-in desktop. An existing session opens the desktop directly, and a pending PIN or two-factor prompt resumes instead of returning to the welcome page.
+The welcome page is available in English and German. Returning users can **Sign in**; family and friends who do not yet have access can choose **Request an account**. Requests require approval before registration. The **Photos** card links to the slideshow and digital photo frame. The welcome page's **Games** card links to Tetris Arcade at `/tetrisarcade/`, Tetris Classic at `/tetrisclassic/`, and Arkanoid at `/arkanoid/`, all also available on the **Games** page. Most tools are on the signed-in desktop. An existing session opens the desktop directly, and a pending PIN or two-factor prompt resumes instead of returning to the welcome page.
 
 ### User manual and installation
 

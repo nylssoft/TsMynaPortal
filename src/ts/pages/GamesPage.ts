@@ -9,7 +9,7 @@ export class GamesPage implements Page {
     async renderAsync(parent: HTMLElement, pageContext: PageContext): Promise<void> {
         const row: HTMLDivElement = Controls.createDiv(parent, "row");
         const col1: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
-        this.createGamesCard(col1, pageContext, "/images/markdown/welcome/arkanoid.png", "GAMES_ARKANOID", "/arkanoid?nomenu=true");
+        this.createGamesCard(col1, pageContext, "/images/markdown/welcome/arkanoid.png", "GAMES_ARKANOID", "/arkanoid/");
         const col2: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
         this.createGamesCard(col2, pageContext, "/images/markdown/welcome/backgammon.png", "GAMES_BACKGAMMON", "/backgammon?nomenu=true");
         const col3: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
