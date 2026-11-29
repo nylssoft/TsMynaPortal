@@ -24,7 +24,7 @@ export class WelcomePage implements Page {
         Controls.createParagraph(intro, "small text-body-secondary mt-3 mb-0", locale.translate("WELCOME_APPROVAL"));
 
         const features = Controls.createDiv(main, "row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3");
-        for (const feature of ["ORGANIZE", "PLAN", "BACKUP", "PHOTOS"]) {
+        for (const feature of ["ORGANIZE", "PLAN", "BACKUP", "PHOTOS", "GAMES"]) {
             const column = Controls.createDiv(features, "col");
             const card = Controls.createElement(column, "section", "card h-100");
             const body = Controls.createDiv(card, "card-body");
@@ -36,6 +36,8 @@ export class WelcomePage implements Page {
                 const links = Controls.createDiv(body, "d-flex flex-wrap column-gap-3 row-gap-2");
                 Controls.createAnchor(links, "/slideshow/", locale.translate("WELCOME_PHOTOS_SLIDESHOW"));
                 Controls.createAnchor(links, "/photoframe/", locale.translate("WELCOME_PHOTOS_PHOTOFRAME"));
+            } else if (feature === "GAMES") {
+                Controls.createAnchor(body, "/tetrisarcade/", locale.translate("GAMES_TETRIS_ARCADE"), "card-link");
             }
         }
         Controls.createAnchor(main, "manual.html", locale.translate("USER_MANUAL"), "btn btn-outline-secondary mt-4");
