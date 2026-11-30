@@ -41,6 +41,9 @@ export class WelcomePage implements Page {
                 Controls.createAnchor(links, "/tetrisarcade/", locale.translate("GAMES_TETRIS_ARCADE"));
                 Controls.createAnchor(links, "/tetrisclassic/", locale.translate("GAMES_TETRIS_CLASSIC"));
                 Controls.createAnchor(links, "/arkanoid/", locale.translate("GAMES_ARKANOID"));
+                Controls.createAnchor(links, "/skat/", locale.translate("GAMES_SKAT"));
+                Controls.createAnchor(links, "/backgammon/", locale.translate("GAMES_BACKGAMMON"));
+                Controls.createAnchor(links, "/chess/", locale.translate("GAMES_CHESS"));
             }
         }
         Controls.createAnchor(main, "manual.html", locale.translate("USER_MANUAL"), "btn btn-outline-secondary mt-4");

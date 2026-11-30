@@ -11,11 +11,11 @@ export class GamesPage implements Page {
         const col1: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
         this.createGamesCard(col1, pageContext, "/images/markdown/welcome/arkanoid.png", "GAMES_ARKANOID", "/arkanoid/");
         const col2: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
-        this.createGamesCard(col2, pageContext, "/images/markdown/welcome/backgammon.png", "GAMES_BACKGAMMON", "/backgammon?nomenu=true");
+        this.createGamesCard(col2, pageContext, "/images/markdown/welcome/backgammon.png", "GAMES_BACKGAMMON", "/backgammon/");
         const col3: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
-        this.createGamesCard(col3, pageContext, "/images/markdown/welcome/chess.png", "GAMES_CHESS", "/chess?nomenu=true");
+        this.createGamesCard(col3, pageContext, "/images/markdown/welcome/chess.png", "GAMES_CHESS", "/chess/");
         const col4: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
-        this.createGamesCard(col4, pageContext, "/images/markdown/welcome/skat.png", "GAMES_SKAT", "/skat?nomenu=true");
+        this.createGamesCard(col4, pageContext, "/images/markdown/welcome/skat.png", "GAMES_SKAT", "/skat/");
         const col5: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
         this.createGamesCard(col5, pageContext, "/images/markdown/welcome/tetris-arcade.png", "GAMES_TETRIS_ARCADE", "/tetrisarcade/");
         const col6: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
