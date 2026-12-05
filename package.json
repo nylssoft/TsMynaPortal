@@ -1,13 +1,13 @@
 {
   "name": "tsmynaportal",
-  "version": "1.6.36",
+  "version": "1.6.37",
   "description": "Web client for stockfleth.eu",
   "main": "index.js",
   "scripts": {
     "start": "vite",
     "build": "npx tsc --project tsconfig.json && vite build",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "test:passkeys": "node --test tests/passkey-registration.test.mjs tests/passkey-authentication.test.mjs tests/passkey-management.test.mjs"
+    "test:passkeys": "node --test tests/passkey-registration.test.mjs tests/passkey-authentication.test.mjs tests/passkey-management.test.mjs tests/secure-account.test.mjs tests/account-security-navigation.test.mjs"
   },
   "keywords": [],
   "author": "Niels Stockfleth",

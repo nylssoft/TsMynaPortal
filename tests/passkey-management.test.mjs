@@ -56,6 +56,7 @@ class Element {
     get firstChild() { return this.children[0] ?? null; }
     get lastChild() { return this.children.at(-1) ?? null; }
     setAttribute(key, value) { this.attributes[key] = value; }
+    removeAttribute(key) { delete this.attributes[key]; }
     hasAttribute(key) { return key in this.attributes; }
     addEventListener(type, handler) { this.listeners[type] = handler; }
     querySelectorAll(tag) { return all(this, node => node.tag === tag); }
@@ -72,12 +73,26 @@ function render() {
     globalThis.document = { createElement: tag => new Element(tag) };
     const root = new Element("root");
     const refresh = PasskeyManagementSection.render(root, context());
-    return { root, refresh };
+    const disclosure = all(root, e => e.tag === "details")[0];
+    return { root, refresh, disclosure };
+}
+function open(disclosure) {
+    disclosure.setAttribute("open", "");
+    disclosure.listeners.toggle();
+}
+function close(disclosure) {
+    disclosure.removeAttribute("open");
+    disclosure.listeners.toggle();
 }
 
 test("shows list details, empty state and removal warning", async () => {
-    const { root, refresh } = render();
+    const { root, refresh, disclosure } = render();
+    assert.equal(requests.length, 0);
+    assert.equal(disclosure.hasAttribute("open"), false);
+    open(disclosure);
     await tick();
+    assert.equal(requests.length, 1);
+    assert.equal(findText(root, "PASSKEY_REFRESH"), undefined);
     assert.ok(findText(root, "Laptop"));
     assert.ok(findText(root, "PASSKEY_LAST_USED_1:PASSKEY_NEVER_USED"));
     assert.ok(findText(root, "PASSKEY_REMOVE_INFO"));
@@ -97,7 +112,8 @@ test("rename and password-confirmed removal refresh the list and clear the passw
         if (init.method === "DELETE") { records = []; return json(true); }
         return json(records);
     };
-    const { root } = render();
+    const { root, disclosure } = render();
+    open(disclosure);
     await tick();
     byId(root, "passkey-rename-21").value = "Phone";
     await all(root, e => e.tag === "form")[0].listeners.submit({ preventDefault() {} });
@@ -118,7 +134,8 @@ test("failed removal displays the error and refreshes concurrently deleted crede
         if (init.method === "DELETE") { exists = false; return json({ title: "ERROR_PASSKEY_NOT_FOUND" }, 404); }
         return json(exists ? [item] : []);
     };
-    const { root } = render();
+    const { root, disclosure } = render();
+    open(disclosure);
     await tick();
     const password = byId(root, "passkey-remove-password-21");
     password.value = "secret";
@@ -131,7 +148,8 @@ test("failed removal displays the error and refreshes concurrently deleted crede
 test("a stale list response cannot overwrite a newer refresh", async () => {
     let release;
     respond = () => new Promise(resolve => { release = resolve; });
-    const { root, refresh } = render();
+    const { root, refresh, disclosure } = render();
+    open(disclosure);
     respond = async () => json([]);
     await refresh();
     release(json([item]));
@@ -143,7 +161,8 @@ test("a stale list response cannot overwrite a newer refresh", async () => {
 test("successful registration refreshes the management list", async () => {
     let records = [];
     respond = async () => json(records);
-    const { root, refresh } = render();
+    const { root, refresh, disclosure } = render();
+    open(disclosure);
     await tick();
     assert.ok(findText(root, "PASSKEY_EMPTY"));
     const originalSupported = PasskeyRegistration.isSupported;
@@ -160,13 +179,37 @@ test("successful registration refreshes the management list", async () => {
     } finally { PasskeyRegistration.isSupported = originalSupported; PasskeyRegistration.registerAsync = originalRegister; }
 });
 
-test("list failures are visible and the refresh action retries", async () => {
+test("closing and reopening the list retries failures and discards password input", async () => {
     respond = async () => json({ title: "ERROR_INVALID_TOKEN" }, 401);
-    const { root } = render();
+    const { root, disclosure, refresh } = render();
+    open(disclosure);
     await tick();
-    assert.ok(findText(root, "ERROR_INVALID_TOKEN"));
+    assert.ok(findText(root, "ERROR_INVALID_TOKEN PASSKEY_LIST_RETRY"));
+    close(disclosure);
+    const count = requests.length;
+    await refresh();
+    assert.equal(requests.length, count);
     respond = async () => json([item]);
-    await findText(root, "PASSKEY_REFRESH").listeners.click();
+    open(disclosure);
+    await tick();
     assert.ok(findText(root, "Laptop"));
-    assert.equal(findText(root, "ERROR_INVALID_TOKEN"), undefined);
+    assert.equal(findText(root, "ERROR_INVALID_TOKEN PASSKEY_LIST_RETRY"), undefined);
+    const password = byId(root, "passkey-remove-password-21");
+    password.value = "secret";
+    close(disclosure);
+    assert.equal(byId(root, "passkey-remove-password-21"), undefined);
+    open(disclosure);
+    await tick();
+    assert.equal(byId(root, "passkey-remove-password-21").value, "");
+});
+
+test("a response arriving after closing cannot repopulate the list", async () => {
+    let release;
+    respond = () => new Promise(resolve => { release = resolve; });
+    const { root, disclosure } = render();
+    open(disclosure);
+    close(disclosure);
+    release(json([item]));
+    await tick();
+    assert.equal(findText(root, "Laptop"), undefined);
 });

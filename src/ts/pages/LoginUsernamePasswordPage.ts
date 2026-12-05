@@ -84,6 +84,11 @@ export class LoginUsernamePasswordPage implements Page {
             pageContext.dataEmail = "";
             await pageContext.renderAsync();
         });
+        if (pageContext.secureAccountNotice) {
+            const secured = pageContext.secureAccountNotice === "secured";
+            Controls.createAlert(alertDiv, pageContext.locale.translate(secured ? "SECURE_ACCOUNT_SUCCESS" : "SECURE_ACCOUNT_UNCERTAIN"), secured ? "alert-success" : "alert-warning");
+            pageContext.secureAccountNotice = null;
+        }
     }
 
     private async onClickLoginWithUsernameAndPasswordAsync(e: Event, pageContext: PageContext, inputUsername: HTMLInputElement, inputPassword: HTMLInputElement, staySignedIn: HTMLInputElement, alertDiv: HTMLDivElement) {

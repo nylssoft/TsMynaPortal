@@ -15,6 +15,7 @@ import { NavigationBarPage } from "./pages/NavigationBarPage";
 import { NoteDetailPage } from "./pages/NoteDetailPage";
 import { PasswordChangePage } from "./pages/PasswordChangePage";
 import { PasswordItemDetailPage } from "./pages/PasswordItemDetailPage";
+import { PasskeyManagementPage, SecureAccountPage } from "./pages/AccountSecurityPages";
 import { RequestResetPasswordPage } from "./pages/RequestResetPasswordPage";
 import { PinEditPage } from "./pages/PinEditPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -76,6 +77,8 @@ export class App {
         pageContext.registerPage(new SettingsPage());
         pageContext.registerPage(new PinEditPage());
         pageContext.registerPage(new PasswordChangePage());
+        pageContext.registerPage(new PasskeyManagementPage());
+        pageContext.registerPage(new SecureAccountPage());
         pageContext.registerPage(new TwoFactorEditPage());
         pageContext.registerPage(new RequestResetPasswordPage());
         pageContext.registerPage(new ResetPasswordPage());

@@ -1,8 +1,6 @@
 import { PageContext } from "../PageContext";
 import { SettingsTabType, UserInfoResult } from "../TypeDefinitions";
 import { Controls } from "../utils/Controls";
-import { PasskeyRegistrationSection } from "./PasskeyRegistrationSection";
-import { PasskeyManagementSection } from "./PasskeyManagementSection";
 import { SettingsTab } from "./SettingsTab";
 
 export class AccountSettingsTab implements SettingsTab {
@@ -30,8 +28,6 @@ export class AccountSettingsTab implements SettingsTab {
         grid.style.maxWidth = "400px";
         const userDetails: UserInfoResult = await pageContext.authenticationClient.getUserInfoAsync()!;
         this.renderUserSettings(pageContext, parent, grid, userDetails);
-        const refreshPasskeys = PasskeyManagementSection.render(parent, pageContext);
-        PasskeyRegistrationSection.render(parent, pageContext, refreshPasskeys);
     }
 
     private renderUserSettings(pageContext: PageContext, parent: HTMLElement, grid: HTMLElement, userDetails: UserInfoResult): void {
@@ -122,8 +118,9 @@ export class AccountSettingsTab implements SettingsTab {
             Controls.showElemById("button-delete-account-id", inputAlloweDeleteAccount.checked);
             Controls.showElemById("button-changepwd-id", !inputAlloweDeleteAccount.checked);
         });
+        const securityActions = Controls.createDiv(grid, "d-grid gap-2 mt-3");
         // change password button
-        const buttonChangePwd: HTMLButtonElement = Controls.createButton(divRowAllowDeleteAccount, "button", pageContext.locale.translate("BUTTON_CHANGE_PWD"), "btn btn-primary mt-3", "button-changepwd-id");
+        const buttonChangePwd: HTMLButtonElement = Controls.createButton(securityActions, "button", pageContext.locale.translate("BUTTON_CHANGE_PWD"), "btn btn-outline-primary", "button-changepwd-id");
         buttonChangePwd.addEventListener("click", async (e: Event) => {
             e.preventDefault();
             pageContext.settings.passwordChanged = false;
@@ -131,9 +128,19 @@ export class AccountSettingsTab implements SettingsTab {
             await pageContext.renderAsync();
         });
         // delete account button
-        const buttonDeleteAccount: HTMLButtonElement = Controls.createButton(divRowAllowDeleteAccount, "button", pageContext.locale.translate("BUTTON_DELETE_ACCOUNT"), "btn btn-danger mt-3 d-none", "button-delete-account-id");
+        const buttonDeleteAccount: HTMLButtonElement = Controls.createButton(securityActions, "button", pageContext.locale.translate("BUTTON_DELETE_ACCOUNT"), "btn btn-danger d-none", "button-delete-account-id");
         buttonDeleteAccount.setAttribute("data-bs-target", "#confirmationdialog-id_deleteaccount");
         buttonDeleteAccount.setAttribute("data-bs-toggle", "modal");
+        const passkeys = Controls.createButton(securityActions, "button", pageContext.locale.translate("PASSKEY_MANAGE"), "btn btn-outline-primary", "button-manage-passkeys-id");
+        passkeys.addEventListener("click", async () => {
+            pageContext.pageType = "PASSKEY_MANAGEMENT";
+            await pageContext.renderAsync();
+        });
+        const secureAccount = Controls.createButton(securityActions, "button", pageContext.locale.translate("SECURE_ACCOUNT_TITLE"), "btn btn-outline-danger", "button-secure-account-id");
+        secureAccount.addEventListener("click", async () => {
+            pageContext.pageType = "SECURE_ACCOUNT";
+            await pageContext.renderAsync();
+        });
         // render disable two factor confirmation dialog
         Controls.createConfirmationDialog(
             parent,

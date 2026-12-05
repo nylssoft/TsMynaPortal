@@ -7,12 +7,12 @@ export class PasskeyManagementSection {
         const locale = context.locale;
         const section = Controls.createElement(parent, "section", "card p-4 shadow-sm mt-3");
         section.style.maxWidth = "600px";
-        Controls.createHeading(section, 4, "mb-3", locale.translate("PASSKEY_MANAGEMENT_TITLE"));
-        Controls.createParagraph(section, "form-text", locale.translate("PASSKEY_REMOVE_INFO"));
-        const alerts = Controls.createDiv(section);
-        const listAlerts = Controls.createDiv(section);
-        const refreshButton = Controls.createButton(section, "button", locale.translate("PASSKEY_REFRESH"), "btn btn-outline-secondary mb-3");
-        const list = Controls.createDiv(section);
+        const disclosure = Controls.createElement(section, "details");
+        const summary = Controls.createElement(disclosure, "summary", "fw-semibold", locale.translate("PASSKEY_MANAGEMENT_TITLE"));
+        Controls.createParagraph(disclosure, "form-text mt-3", locale.translate("PASSKEY_REMOVE_INFO"));
+        const alerts = Controls.createDiv(disclosure);
+        const listAlerts = Controls.createDiv(disclosure);
+        const list = Controls.createDiv(disclosure);
         let sequence = 0;
         let updating = false;
 
@@ -23,6 +23,7 @@ export class PasskeyManagementSection {
         };
         const current = (token: string): boolean => section.isConnected && context.authenticationClient.isLoggedIn() && context.authenticationClient.getToken() === token;
         const refresh = async (): Promise<void> => {
+            if (!disclosure.hasAttribute("open")) return;
             const request = ++sequence;
             Controls.removeAllChildren(listAlerts);
             try {
@@ -35,14 +36,13 @@ export class PasskeyManagementSection {
             } catch (error: unknown) {
                 if (request !== sequence || !section.isConnected) return;
                 Controls.removeAllChildren(list);
-                Controls.createAlert(listAlerts, locale.translateError(error));
+                Controls.createAlert(listAlerts, `${locale.translateError(error)} ${locale.translate("PASSKEY_LIST_RETRY")}`);
             }
         };
         const update = async (action: (token: string) => Promise<void>, success: string): Promise<void> => {
             if (updating) return;
             updating = true;
             ++sequence;
-            refreshButton.disabled = true;
             const fieldsets = list.querySelectorAll("fieldset");
             fieldsets.forEach(fieldset => { fieldset.disabled = true; });
             Controls.removeAllChildren(alerts);
@@ -58,7 +58,6 @@ export class PasskeyManagementSection {
             } finally {
                 if (section.isConnected && (token === null || current(token))) await refresh();
                 updating = false;
-                refreshButton.disabled = false;
                 fieldsets.forEach(fieldset => { fieldset.disabled = false; });
             }
         };
@@ -104,8 +103,17 @@ export class PasskeyManagementSection {
                 await update(token => PasskeyManagement.removeAsync(token, item.id, value), "PASSKEY_REMOVED");
             });
         };
-        refreshButton.addEventListener("click", async () => { if (!updating) await refresh(); });
-        void refresh();
+        summary.addEventListener("click", event => { if (updating) event.preventDefault(); });
+        disclosure.addEventListener("toggle", () => {
+            if (disclosure.hasAttribute("open")) {
+                void refresh();
+            } else {
+                ++sequence;
+                Controls.removeAllChildren(list);
+                Controls.removeAllChildren(listAlerts);
+                Controls.removeAllChildren(alerts);
+            }
+        });
         return refresh;
     }
 }

@@ -3,6 +3,8 @@ import { Security } from "./utils/Security";
 import { PasskeyAuthentication } from "./utils/PasskeyAuthentication";
 import { AuthResult, ClientInfo, UserInfoResult, AuditResult, TwoFactorResult, ResetPassword, PwdManState } from "./TypeDefinitions";
 
+class SecureAccountRejectedError extends Error {}
+
 /**
  * Provides methods for managing authentication of the current user.
  */
@@ -130,13 +132,56 @@ export class AuthenticationClient {
                 window.sessionStorage.clear();
             }
         }
+        this.clearLocalSession();
+    }
+
+    private clearLocalSession(expectedLongLivedToken?: string | null): void {
         this.authResult = null;
         this.lltoken = null;
         this.userInfo = null;
         this.lastLoginDate = null;
         window.sessionStorage.removeItem("authresult");
         window.sessionStorage.removeItem("pwdman-state");
-        window.localStorage.removeItem("pwdman-lltoken");
+        if (expectedLongLivedToken === undefined || window.localStorage.getItem("pwdman-lltoken") === expectedLongLivedToken) {
+            window.localStorage.removeItem("pwdman-lltoken");
+        }
+    }
+
+    public async secureAccountAsync(password: string, language: string): Promise<"secured" | "uncertain" | "session-changed"> {
+        const token = this.getToken();
+        const storedLongLivedToken = this.lltoken;
+        if (!token || !this.isLoggedIn()) throw new Error("ERROR_INVALID_TOKEN");
+        if (!password) throw new Error("ERROR_MISSING_INPUT");
+        let outcome: "secured" | "uncertain" = "uncertain";
+        try {
+            const response = await FetchHelper.fetchAsync(`/api/pwdman/user/secure?locale=${encodeURIComponent(language)}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", token },
+                body: JSON.stringify({ password })
+            }, Array.from({ length: 100 }, (_, index) => 400 + index));
+            const result: unknown = await response.json();
+            if (response.status === 200 && result === true) {
+                outcome = "secured";
+            } else if (!response.ok && typeof result === "object" && result !== null && "title" in result && typeof result.title === "string") {
+                const code = result.title.split(":", 1)[0];
+                const rejectionStatuses: Record<string, number> = {
+                    ERROR_INVALID_OLD_PWD: 400, ERROR_INVALID_PWD: 401, ERROR_UNAUTHORIZED_AND_LOCKED: 401,
+                    ERROR_ACCOUNT_LOCKED_1: 401, ERROR_ACCOUNT_LOGIN_DISABLED: 401, ERROR_INVALID_TOKEN: 401,
+                    ERROR_ACCESS_DENIED: 403, ERROR_REQUIRES_2FA: 404, ERROR_ACCOUNT_SECURITY_CONFLICT: 409
+                };
+                if (rejectionStatuses[code] === response.status) {
+                    throw new SecureAccountRejectedError(result.title);
+                }
+            }
+        } catch (error: unknown) {
+            if (this.getToken() !== token) return "session-changed";
+            if (error instanceof SecureAccountRejectedError) throw error;
+            console.error("Secure account outcome could not be confirmed:", error);
+        }
+        if (this.getToken() !== token) return "session-changed";
+        if (outcome === "uncertain") console.warn("Secure account returned an unconfirmed outcome.");
+        this.clearLocalSession(storedLongLivedToken);
+        return outcome;
     }
 
     /**
