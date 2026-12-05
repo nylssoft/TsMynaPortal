@@ -29,6 +29,8 @@ When an app update is ready, save your work before choosing **Reload**. You can 
 
 Use **Settings > View settings** to choose a language, a light or dark theme, and which desktop apps are visible. **Account information** shows the previous sign-in and storage usage against the account quota. **Account settings** includes profile and sign-in options such as staying signed in, PIN, and two-factor authentication.
 
+In **Account settings**, signed-in users can register a passkey by confirming their account password and following their device's instructions. A label is optional. This requires a supported browser, a secure page (HTTPS or localhost), and a compatible, configured API. Passkey sign-in and management are not yet available in the portal; continue to use your password and any configured second factor to sign in.
+
 In **Notes**, use the two header icons to toggle sorting by name or last modified and ascending or descending order. Tooltips describe the current settings and the next action; the browser remembers your choice.
 
 ### Documents and sharing
@@ -93,7 +95,9 @@ npm ci
 npm start
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Vite proxies API, translation, and profile-image requests to the local backend; adjust `vite.config.js` if your backend uses a different address.
+Open [http://localhost:8080](http://localhost:8080). Vite proxies API, translation, and profile-image requests to the local backend; adjust `vite.config.js` if your backend uses a different address. To test passkey registration, configure the API's passkey RP ID as `localhost` and allow the browser origin `http://localhost:8080` (or the actual Vite port).
+
+Run `npm run test:passkeys` for the focused registration tests. These mock WebAuthn and the API; they do not replace testing with a real browser and authenticator.
 
 Run `npm run build` to type-check the client and generate static files in `dist`. The build includes `index.html`, `password-backup.html` and `manual.html`, the manifest, icons, offline page, and a generated service worker. Service-worker registration is disabled in the Vite development server; test the production build on HTTPS or localhost. When deploying, serve the contents over HTTPS and configure the site to route the portal's API and related backend requests to MynaAPIServer. The **About** page's image gallery links to the separately deployed TsSlideShow at `/slideshow/`, which restores the user's shuffle setting. Tetris Arcade and Tetris Classic are available at `/tetrisarcade/` and `/tetrisclassic/`, respectively. Serve `service-worker.js` without a long-lived cache (for example `Cache-Control: no-cache`) and deploy the complete build together. The portal CSP must permit the same-origin manifest and worker (`manifest-src 'self'; worker-src 'self'`, or appropriate fallbacks). Do not apply a blanket offline fallback or caching rule to API responses, the password-backup reader, or the manual. The **About** page shows the client version and the running API version from `GET /api/version`.
 

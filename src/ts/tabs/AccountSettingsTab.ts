@@ -1,6 +1,7 @@
 import { PageContext } from "../PageContext";
 import { SettingsTabType, UserInfoResult } from "../TypeDefinitions";
 import { Controls } from "../utils/Controls";
+import { PasskeyRegistrationSection } from "./PasskeyRegistrationSection";
 import { SettingsTab } from "./SettingsTab";
 
 export class AccountSettingsTab implements SettingsTab {
@@ -28,6 +29,7 @@ export class AccountSettingsTab implements SettingsTab {
         grid.style.maxWidth = "400px";
         const userDetails: UserInfoResult = await pageContext.authenticationClient.getUserInfoAsync()!;
         this.renderUserSettings(pageContext, parent, grid, userDetails);
+        PasskeyRegistrationSection.render(parent, pageContext);
     }
 
     private renderUserSettings(pageContext: PageContext, parent: HTMLElement, grid: HTMLElement, userDetails: UserInfoResult): void {
