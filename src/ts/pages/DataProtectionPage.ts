@@ -19,6 +19,7 @@ export class DataProtectionPage implements Page {
             card.style.maxWidth = "400px";
             const infoDiv: HTMLDivElement = Controls.createDiv(card, "alert alert-warning", pageContext.locale.translate("KEY_INFO"));
             infoDiv.setAttribute("role", "alert");
+            if (encKey == null) Controls.createParagraph(card, "", pageContext.locale.translate("KEY_MISSING_DEVICE"));
             const formElement: HTMLFormElement = Controls.createForm(card);
             const divRows: HTMLDivElement = Controls.createDiv(formElement, "row g-3 align-items-center");
             const divCol1: HTMLDivElement = Controls.createDiv(divRows, "col");
@@ -36,6 +37,17 @@ export class DataProtectionPage implements Page {
             icon.id = "toggle-password-id";
             const helpDiv: HTMLDivElement = Controls.createDiv(divRows, "form-text", pageContext.locale.translate("INFO_ENTER_KEY"));
             helpDiv.id = "keyhelp-id";
+            if (encKey == null) {
+                Controls.createParagraph(divRows, "form-text", pageContext.locale.translate("KEY_GENERATE_WARNING"));
+                const generate = Controls.createButton(divRows, "button", pageContext.locale.translate("KEY_GENERATE"), "btn btn-outline-secondary");
+                keyPwd.addEventListener("input", () => { generate.disabled = keyPwd.value.length > 0; });
+                generate.addEventListener("click", () => {
+                    if (keyPwd.value.length === 0) {
+                        keyPwd.value = Security.generateEncryptionKey();
+                        generate.disabled = true;
+                    }
+                });
+            }
             const buttonSave: HTMLButtonElement = Controls.createButton(divRows, "submit", pageContext.locale.translate("BUTTON_SAVE"), "btn btn-primary");
             buttonSave.addEventListener("click", async (e: MouseEvent) => this.onClickSaveAsync(e, pageContext, keyPwd, alertDiv));
             icon.addEventListener("click", (e: MouseEvent) => this.onTogglePassword(e, keyPwd, icon));

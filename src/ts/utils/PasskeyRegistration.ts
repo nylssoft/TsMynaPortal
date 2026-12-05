@@ -1,4 +1,5 @@
 import { FetchHelper } from "./FetchHelper";
+import { decodeBase64Url, encodeBase64Url, webAuthnJsonReplacer } from "./WebAuthn";
 
 type CreationOptionsJSON = Omit<PublicKeyCredentialCreationOptions, "challenge" | "user" | "excludeCredentials"> & {
     challenge: string;
@@ -10,19 +11,6 @@ type RegistrationOptions = {
     registrationId: string;
     publicKey: CreationOptionsJSON;
 };
-
-function decodeBase64Url(value: string): ArrayBuffer {
-    const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
-    const bytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
-    return bytes.buffer;
-}
-
-function encodeBase64Url(value: ArrayBuffer): string {
-    const bytes = new Uint8Array(value);
-    let binary = "";
-    for (const byte of bytes) binary += String.fromCharCode(byte);
-    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 
 export class PasskeyCompletionError extends Error {
     constructor(readonly originalError: unknown) {
@@ -74,14 +62,7 @@ export class PasskeyRegistration {
                 },
                 clientExtensionResults: extensionResults
             }
-        }, (_key, value: unknown) => {
-            if (value instanceof ArrayBuffer) return encodeBase64Url(value);
-            if (ArrayBuffer.isView(value)) {
-                const bytes = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-                return encodeBase64Url(Uint8Array.from(bytes).buffer);
-            }
-            return value;
-        });
+        }, webAuthnJsonReplacer);
         try {
             const completion = await FetchHelper.fetchAsync("/api/pwdman/user/passkeys/registration", { method: "POST", headers, body });
             let result: unknown;

@@ -1,5 +1,6 @@
 import { after, before, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { createServer as createHttpServer } from "node:http";
 import { createServer } from "vite";
 
 let server;
@@ -36,7 +37,7 @@ const options = {
 };
 
 before(async () => {
-    server = await createServer({ configFile: false, server: { middlewareMode: true }, appType: "custom", optimizeDeps: { noDiscovery: true } });
+    server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: { server: createHttpServer() } }, appType: "custom", optimizeDeps: { noDiscovery: true } });
     ({ PasskeyRegistration, PasskeyCompletionError } = await server.ssrLoadModule("/src/ts/utils/PasskeyRegistration.ts"));
     globalThis.PublicKeyCredential = MockCredential;
     globalThis.AuthenticatorAttestationResponse = MockAttestationResponse;

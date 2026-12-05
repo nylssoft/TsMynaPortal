@@ -29,6 +29,7 @@ import { FolderAccessPage } from "./pages/FolderAccessPage";
 import { MarkdownEditPage } from "./pages/MarkdownEditPage";
 import { ManagedUserDetailPage } from "./pages/ManagedUserDetailPage";
 import { WelcomePage } from "./pages/WelcomePage";
+import { Security } from "./utils/Security";
 
 /**
  * Main application class that initializes the application, handles authentication, and renders the UI.
@@ -106,7 +107,8 @@ export class App {
         } else {
             await pageContext.authenticationClient.loginWithLongLivedTokenAsync();
             if (pageContext.authenticationClient.isLoggedIn()) {
-                pageContext.pageType = "DESKTOP";
+                const user = await pageContext.authenticationClient.getUserInfoAsync();
+                pageContext.pageType = await Security.getEncryptionKeyAsync(user) == null ? "DATA_PROTECTION" : "DESKTOP";
             } else if (pageContext.authenticationClient.isRequiresPin()) {
                 pageContext.pageType = "LOGIN_PIN";
             } else if (pageContext.authenticationClient.isRequiresPass2()) {

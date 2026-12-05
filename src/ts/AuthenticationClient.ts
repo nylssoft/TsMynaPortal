@@ -1,5 +1,6 @@
 import { FetchHelper } from "./utils/FetchHelper";
 import { Security } from "./utils/Security";
+import { PasskeyAuthentication } from "./utils/PasskeyAuthentication";
 import { AuthResult, ClientInfo, UserInfoResult, AuditResult, TwoFactorResult, ResetPassword, PwdManState } from "./TypeDefinitions";
 
 /**
@@ -165,6 +166,22 @@ export class AuthenticationClient {
         }
     }
 
+    public async loginWithPasskeyAsync(language: string, isCurrentPage: () => boolean): Promise<void> {
+        if (this.getToken() != null || this.isRequiresPin()) throw new Error("ERROR_INVALID_PARAMETERS");
+        const result = await PasskeyAuthentication.authenticateAsync(this.getClientInfo(), language, isCurrentPage);
+        if (!isCurrentPage() || this.getToken() != null || this.isRequiresPin()) throw new Error("ERROR_PASSKEY_SESSION_CHANGED");
+        this.authResult = result;
+        this.userInfo = null;
+        this.lastLoginDate = null;
+        this.lltoken = this.IsUseLongLivedToken() ? result.longLivedToken : null;
+        this.setAuthResult();
+        if (this.lltoken == null) {
+            window.localStorage.removeItem("pwdman-lltoken");
+        } else {
+            window.localStorage.setItem("pwdman-lltoken", this.lltoken);
+        }
+    }
+
     private setAuthResult() {
         window.sessionStorage.setItem("authresult", JSON.stringify(this.authResult));
         if (this.authResult != null && this.authResult.token != null) {
@@ -307,7 +324,7 @@ export class AuthenticationClient {
         for (const audit of audits) {
             const parts: string[] = audit.action.split(":");
             const action: string = parts[0];
-            if (action == "AUDIT_LOGIN_BASIC_1" || action == "AUDIT_LOGIN_LLTOKEN_1" || action == "AUDIT_LOGIN_PIN_1" || action == "AUDIT_LOGIN_2FA_1") {
+            if (action == "AUDIT_LOGIN_BASIC_1" || action == "AUDIT_LOGIN_LLTOKEN_1" || action == "AUDIT_LOGIN_PIN_1" || action == "AUDIT_LOGIN_2FA_1" || action == "AUDIT_LOGIN_PASSKEY_1") {
                 cnt++;
                 if (cnt == 2) {
                     this.lastLoginDate = new Date(audit.performedUtc);

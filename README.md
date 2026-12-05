@@ -6,7 +6,7 @@ This repository contains the browser application, built with TypeScript, Bootstr
 
 ## Getting started
 
-The welcome page is available in English and German. Returning users can **Sign in**; family and friends who do not yet have access can choose **Request an account**. Requests require approval before registration. The **Photos** card links to the slideshow and digital photo frame. The welcome page's **Games** card links to Tetris Arcade at `/tetrisarcade/`, Tetris Classic at `/tetrisclassic/`, and Arkanoid at `/arkanoid/`, all also available on the **Games** page. Most tools are on the signed-in desktop. An existing session opens the desktop directly, and a pending PIN or two-factor prompt resumes instead of returning to the welcome page.
+The welcome page is available in English and German. Returning users can **Sign in**; family and friends who do not yet have access can choose **Request an account**. Requests require approval before registration. The **Photos** card links to the slideshow and digital photo frame. The welcome page's **Games** card links to Tetris Arcade at `/tetrisarcade/`, Tetris Classic at `/tetrisclassic/`, and Arkanoid at `/arkanoid/`, all also available on the **Games** page. Most tools are on the signed-in desktop. An existing session opens the desktop if its data-protection key is available; otherwise it opens Data Protection. A pending PIN or two-factor prompt resumes instead of returning to the welcome page.
 
 ### User manual and installation
 
@@ -29,7 +29,7 @@ When an app update is ready, save your work before choosing **Reload**. You can 
 
 Use **Settings > View settings** to choose a language, a light or dark theme, and which desktop apps are visible. **Account information** shows the previous sign-in and storage usage against the account quota. **Account settings** includes profile and sign-in options such as staying signed in, PIN, and two-factor authentication.
 
-In **Account settings**, signed-in users can register a passkey by confirming their account password and following their device's instructions. A label is optional. This requires a supported browser, a secure page (HTTPS or localhost), and a compatible, configured API. Passkey sign-in and management are not yet available in the portal; continue to use your password and any configured second factor to sign in.
+In **Account settings**, signed-in users can register a passkey by confirming their account password and following their device's instructions. A label is optional. Choose **Sign in with a passkey** on the login page to sign in without entering a username; device verification replaces the separate two-factor prompt for that sign-in. Password sign-in still requires the configured second factor. A supported browser, a secure page (HTTPS or localhost), and a compatible, configured API are required. Passkey management is not yet available in the portal. On a new device, enter your existing data-protection key separately; it is not contained in the passkey. For a new account without protected data, you can explicitly generate a key on the Data Protection page, save it and keep a safe copy. A new key cannot decrypt data protected with an older one.
 
 In **Notes**, use the two header icons to toggle sorting by name or last modified and ascending or descending order. Tooltips describe the current settings and the next action; the browser remembers your choice.
 
@@ -95,9 +95,9 @@ npm ci
 npm start
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Vite proxies API, translation, and profile-image requests to the local backend; adjust `vite.config.js` if your backend uses a different address. To test passkey registration, configure the API's passkey RP ID as `localhost` and allow the browser origin `http://localhost:8080` (or the actual Vite port).
+Open [http://localhost:8080](http://localhost:8080). Vite proxies API, translation, and profile-image requests to the local backend; adjust `vite.config.js` if your backend uses a different address. To test passkeys, configure the API's passkey RP ID as `localhost` and allow the browser origin `http://localhost:8080` (or the actual Vite port).
 
-Run `npm run test:passkeys` for the focused registration tests. These mock WebAuthn and the API; they do not replace testing with a real browser and authenticator.
+Run `npm run test:passkeys` for the focused registration and sign-in tests. These mock WebAuthn and the API; they do not replace testing with a real browser and authenticator.
 
 Run `npm run build` to type-check the client and generate static files in `dist`. The build includes `index.html`, `password-backup.html` and `manual.html`, the manifest, icons, offline page, and a generated service worker. Service-worker registration is disabled in the Vite development server; test the production build on HTTPS or localhost. When deploying, serve the contents over HTTPS and configure the site to route the portal's API and related backend requests to MynaAPIServer. The **About** page's image gallery links to the separately deployed TsSlideShow at `/slideshow/`, which restores the user's shuffle setting. Tetris Arcade and Tetris Classic are available at `/tetrisarcade/` and `/tetrisclassic/`, respectively. Serve `service-worker.js` without a long-lived cache (for example `Cache-Control: no-cache`) and deploy the complete build together. The portal CSP must permit the same-origin manifest and worker (`manifest-src 'self'; worker-src 'self'`, or appropriate fallbacks). Do not apply a blanket offline fallback or caching rule to API responses, the password-backup reader, or the manual. The **About** page shows the client version and the running API version from `GET /api/version`.
 

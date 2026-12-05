@@ -2,6 +2,7 @@ import { Controls } from "../utils/Controls";
 import { PageContext, Page } from "../PageContext";
 import { Security } from "../utils/Security";
 import { PageType, UserInfoResult } from "../TypeDefinitions";
+import { renderOtherSignIn } from "./OtherSignIn";
 
 /**
  * Page implementation for the Login with Pass2 page.
@@ -27,6 +28,7 @@ export class LoginPass2Page implements Page {
         pass2HelpDiv.id = "pass2help-id";
         const buttonLogin: HTMLButtonElement = Controls.createButton(divRows, "submit", pageContext.locale.translate("BUTTON_LOGIN"), "btn btn-primary");
         buttonLogin.addEventListener("click", async (e: MouseEvent) => this.onClickLoginWithPass2Async(e, pageContext, inputPass2, alertDiv));
+        renderOtherSignIn(parent, pageContext);
     }
 
     private async onClickLoginWithPass2Async(e: MouseEvent, pageContext: PageContext, inputPass2: HTMLInputElement, alertDiv: HTMLDivElement) {
@@ -38,12 +40,7 @@ export class LoginPass2Page implements Page {
                 await pageContext.authenticationClient.loginWithPass2Async(inputPass2.value);
                 const user: UserInfoResult = await pageContext.authenticationClient.getUserInfoAsync();
                 const encryptionKey: string | null = await Security.getEncryptionKeyAsync(user);
-                if (encryptionKey == null) {
-                    await Security.setEncryptionKeyAsync(user, Security.generateEncryptionKey());
-                    pageContext.pageType = "DATA_PROTECTION";
-                } else {
-                    pageContext.pageType = "DESKTOP";
-                }
+                pageContext.pageType = encryptionKey == null ? "DATA_PROTECTION" : "DESKTOP";
             }
             await pageContext.renderAsync();
         }
