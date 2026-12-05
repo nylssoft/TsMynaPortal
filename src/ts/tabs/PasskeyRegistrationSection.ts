@@ -3,7 +3,7 @@ import { Controls } from "../utils/Controls";
 import { PasskeyCompletionError, PasskeyRegistration } from "../utils/PasskeyRegistration";
 
 export class PasskeyRegistrationSection {
-    static render(parent: HTMLElement, context: PageContext): void {
+    static render(parent: HTMLElement, context: PageContext, onRegistered: () => Promise<void>): void {
         const locale = context.locale;
         const section = Controls.createElement(parent, "section", "card p-4 shadow-sm mt-3");
         section.style.maxWidth = "400px";
@@ -43,6 +43,7 @@ export class PasskeyRegistrationSection {
                     () => context.authenticationClient.isLoggedIn() && context.authenticationClient.getToken() === token);
                 name.value = "";
                 Controls.createAlert(alerts, locale.translate("PASSKEY_REGISTRATION_SUCCESS"), "alert-success");
+                await onRegistered();
             } catch (error: unknown) {
                 const key = error instanceof DOMException && error.name === "NotAllowedError" ? "ERROR_PASSKEY_CANCELLED" :
                     error instanceof DOMException && error.name === "InvalidStateError" ? "ERROR_PASSKEY_ALREADY_REGISTERED" :
