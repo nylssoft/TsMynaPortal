@@ -88,7 +88,7 @@ The version-1 JSON envelope uses `format: myna-passwords`, `cipher: AES-256-GCM`
 
 The **Administration** menu is available to signed-in users with the `usermanager` role. **Registration requests** lets administrators approve or reject requests and optionally send email notifications. Approval displays the registration code, which remains available until the applicant registers. If a notification fails, check the request status before retrying; the decision may already have been saved.
 
-**Registered users** lets administrators view account and storage details, adjust quotas and roles, allow or block sign-in, unlock accounts, and delete accounts after confirmation. Quota changes save when the edited field is committed. The API enforces administrative permissions and account-protection rules.
+**Registered users** lets administrators view account and storage details, adjust quotas and roles, allow or block sign-in, unlock accounts, and delete accounts after confirmation. After verifying the user's identity, an administrator can also reset another user's two-factor authentication. This revokes all of that user's sessions but preserves their password and passkeys; the user should set up two-factor authentication again after signing in. Quota changes save when the edited field is committed. The API enforces administrative permissions and account-protection rules.
 
 ## Development and builds
 
@@ -101,7 +101,7 @@ npm start
 
 Open [http://localhost:8080](http://localhost:8080). Vite proxies API, translation, and profile-image requests to the local backend; adjust `vite.config.js` if your backend uses a different address. To test passkeys, configure the API's passkey RP ID as `localhost` and allow the browser origin `http://localhost:8080` (or the actual Vite port).
 
-Run `npm run test:passkeys` for the focused registration, sign-in and management tests. These mock WebAuthn and the API; they do not replace testing with a real browser and authenticator.
+Run `npm run test:passkeys` for the focused registration, sign-in, management, account-security and navigation tests. These mock WebAuthn and the API; they do not replace testing with a real browser and authenticator. Run `npm run test:admin` for the administrator two-factor reset client tests; these mock the API.
 
 Run `npm run build` to type-check the client and generate static files in `dist`. The build includes `index.html`, `password-backup.html` and `manual.html`, the manifest, icons, offline page, and a generated service worker. Service-worker registration is disabled in the Vite development server; test the production build on HTTPS or localhost. When deploying, serve the contents over HTTPS and configure the site to route the portal's API and related backend requests to MynaAPIServer. The **About** page's image gallery links to the separately deployed TsSlideShow at `/slideshow/`, which restores the user's shuffle setting. Tetris Arcade and Tetris Classic are available at `/tetrisarcade/` and `/tetrisclassic/`, respectively. Serve `service-worker.js` without a long-lived cache (for example `Cache-Control: no-cache`) and deploy the complete build together. The portal CSP must permit the same-origin manifest and worker (`manifest-src 'self'; worker-src 'self'`, or appropriate fallbacks). Do not apply a blanket offline fallback or caching rule to API responses, the password-backup reader, or the manual. The **About** page shows the client version and the running API version from `GET /api/version`.
 

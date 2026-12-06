@@ -242,6 +242,11 @@ test("pending PIN and TOTP pages can return to the sign-in chooser", async () =>
         const context = { pageType: page.pageType, locale: { translate: key => key },
             authenticationClient: { async logoutAsync() { loggedOut = true; } }, async renderAsync() { rendered = true; } };
         await page.renderAsync(root, context);
+        const login = find(root, "BUTTON_LOGIN");
+        const row = findTag(root, "form").children[0];
+        const column = row.children.find(child => child.children.includes(login));
+        assert.equal(column.attributes.class, "col-12");
+        assert.equal(login.attributes.class, "btn btn-primary w-100");
         await find(root, "OTHER_SIGN_IN").listeners.click();
         assert.equal(loggedOut, true);
         assert.equal(rendered, true);

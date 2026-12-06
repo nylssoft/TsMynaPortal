@@ -7,6 +7,7 @@
     "start": "vite",
     "build": "npx tsc --project tsconfig.json && vite build",
     "test": "echo \"Error: no test specified\" && exit 1",
+    "test:admin": "node --test tests/admin-two-factor-reset.test.mjs",
     "test:passkeys": "node --test tests/passkey-registration.test.mjs tests/passkey-authentication.test.mjs tests/passkey-management.test.mjs tests/secure-account.test.mjs tests/account-security-navigation.test.mjs"
   },
   "keywords": [],

@@ -58,6 +58,13 @@ export class UserAdministrationService {
         return this.sendAsync(token, "/api/pwdman/user/unlock", "POST", username);
     }
 
+    static async resetTwoFactorAsync(token: string, id: number, language: string): Promise<boolean> {
+        const response = await FetchHelper.fetchAsync(`/api/pwdman/user/${id}/reset-2fa?locale=${encodeURIComponent(language)}`, { method: "POST", headers: { token } });
+        const result: unknown = await response.json();
+        if (typeof result !== "boolean") throw new Error("ERROR_ADMIN_USER_RESPONSE");
+        return result;
+    }
+
     static async deleteAsync(token: string, username: string): Promise<boolean> {
         return this.sendAsync(token, "/api/pwdman/user", "DELETE", username);
     }

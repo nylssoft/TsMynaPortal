@@ -120,7 +120,7 @@ export class AccountSettingsTab implements SettingsTab {
         });
         const securityActions = Controls.createDiv(grid, "d-grid gap-2 mt-3");
         // change password button
-        const buttonChangePwd: HTMLButtonElement = Controls.createButton(securityActions, "button", pageContext.locale.translate("BUTTON_CHANGE_PWD"), "btn btn-outline-primary", "button-changepwd-id");
+        const buttonChangePwd: HTMLButtonElement = Controls.createButton(securityActions, "button", pageContext.locale.translate("BUTTON_CHANGE_PWD"), "btn btn-primary", "button-changepwd-id");
         buttonChangePwd.addEventListener("click", async (e: Event) => {
             e.preventDefault();
             pageContext.settings.passwordChanged = false;

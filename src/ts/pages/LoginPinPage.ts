@@ -26,7 +26,8 @@ export class LoginPinPage implements Page {
         inputPin.focus();
         const pinHelpDiv: HTMLDivElement = Controls.createDiv(divPin, "form-text", pageContext.locale.translate("INFO_ENTER_PIN"));
         pinHelpDiv.id = "pinhelp-id";
-        const buttonLogin: HTMLButtonElement = Controls.createButton(divRows, "submit", pageContext.locale.translate("BUTTON_LOGIN"), "btn btn-primary");
+        const divLogin: HTMLDivElement = Controls.createDiv(divRows, "col-12");
+        const buttonLogin: HTMLButtonElement = Controls.createButton(divLogin, "submit", pageContext.locale.translate("BUTTON_LOGIN"), "btn btn-primary w-100");
         buttonLogin.addEventListener("click", async (e: MouseEvent) => this.onClickLoginWithPinAsync(e, pageContext, inputPin, alertDiv));
         renderOtherSignIn(parent, pageContext);
     }

@@ -26,7 +26,8 @@ export class LoginPass2Page implements Page {
         inputPass2.focus();
         const pass2HelpDiv: HTMLDivElement = Controls.createDiv(divPass2, "form-text", pageContext.locale.translate("INFO_ENTER_SEC_KEY"));
         pass2HelpDiv.id = "pass2help-id";
-        const buttonLogin: HTMLButtonElement = Controls.createButton(divRows, "submit", pageContext.locale.translate("BUTTON_LOGIN"), "btn btn-primary");
+        const divLogin: HTMLDivElement = Controls.createDiv(divRows, "col-12");
+        const buttonLogin: HTMLButtonElement = Controls.createButton(divLogin, "submit", pageContext.locale.translate("BUTTON_LOGIN"), "btn btn-primary w-100");
         buttonLogin.addEventListener("click", async (e: MouseEvent) => this.onClickLoginWithPass2Async(e, pageContext, inputPass2, alertDiv));
         renderOtherSignIn(parent, pageContext);
     }

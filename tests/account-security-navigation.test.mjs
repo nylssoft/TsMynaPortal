@@ -64,14 +64,15 @@ test("account settings offers separate navigation without rendering the three se
     assert.equal(ctx.renders, 2);
 });
 
-test("password and passkey buttons share style and width while delete toggle still works", async () => {
+test("password button uses primary style and shares width while delete toggle still works", async () => {
     const ctx = context();
     await new AccountSettingsTab().renderAsync(ctx, root, new Element("div"));
     const password = byId("button-changepwd-id"), passkeys = byId("button-manage-passkeys-id"), deleteButton = byId("button-delete-account-id");
     const group = all(root, node => node.children.includes(password))[0];
     assert.ok(group.children.includes(passkeys));
     assert.ok(group.classList.contains("d-grid"));
-    assert.equal(password.attributes.class, passkeys.attributes.class);
+    assert.equal(password.attributes.class, "btn btn-primary");
+    assert.equal(passkeys.attributes.class, "btn btn-outline-primary");
     assert.equal(deleteButton.classList.contains("d-none"), true);
     const toggle = byId("switch-allow-deleteaccount-id");
     toggle.checked = true;
