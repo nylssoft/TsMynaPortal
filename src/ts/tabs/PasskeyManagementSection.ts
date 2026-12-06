@@ -65,6 +65,8 @@ export class PasskeyManagementSection {
             const card = Controls.createElement(list, "section", "border rounded p-3 mb-3");
             const label = item.name || locale.translate("PASSKEY_UNNAMED");
             Controls.createHeading(card, 5, "h6", label);
+            const relyingPartyId = item.relyingPartyId ?? locale.translate("PASSKEY_RELYING_PARTY_UNKNOWN");
+            Controls.createParagraph(card, "small mb-1", locale.translateWithArgs("PASSKEY_RELYING_PARTY_1", [relyingPartyId]));
             const formatDate = (date: string) => new Date(date).toLocaleString(locale.getLanguage(), { dateStyle: "medium", timeStyle: "short" });
             Controls.createParagraph(card, "small mb-1", locale.translateWithArgs("PASSKEY_CREATED_1", [formatDate(item.createdUtc)]));
             Controls.createParagraph(card, "small", locale.translateWithArgs("PASSKEY_LAST_USED_1", [item.lastUsedUtc ? formatDate(item.lastUsedUtc) : locale.translate("PASSKEY_NEVER_USED")]));
