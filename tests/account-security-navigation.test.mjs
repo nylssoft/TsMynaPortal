@@ -144,7 +144,7 @@ test("registration keeps navigation disabled until completion and refreshes the 
         await form.listeners.submit(event);
         await byId("backbutton-id").listeners.click(event);
         assert.equal(ctx.pageType, "PASSKEY_MANAGEMENT");
-        records = [{ id: 21, name: "Laptop", createdUtc: "2026-12-01T10:00:00Z", lastUsedUtc: null, backupEligible: true, backupState: false }];
+        records = [{ id: 21, name: "Laptop", relyingPartyId: "stockfleth.eu", createdUtc: "2026-12-01T10:00:00Z", lastUsedUtc: null, backupEligible: true, backupState: false }];
         release(); await pending;
         assert.equal(byId("backbutton-id").disabled, false);
         assert.ok(text("PASSKEY_REGISTRATION_SUCCESS"));

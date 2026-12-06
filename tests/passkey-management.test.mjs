@@ -5,7 +5,7 @@ import { createServer } from "vite";
 
 let server, PasskeyManagement, PasskeyManagementSection, PasskeyRegistrationSection, PasskeyRegistration;
 let requests, respond;
-const item = { id: 21, name: "Laptop", createdUtc: "2026-12-01T10:00:00Z", lastUsedUtc: null, backupEligible: true, backupState: false };
+const item = { id: 21, name: "Laptop", relyingPartyId: "stockfleth.eu", createdUtc: "2026-12-01T10:00:00Z", lastUsedUtc: null, backupEligible: true, backupState: false };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 before(async () => {
@@ -34,10 +34,12 @@ test("list, rename and removal use the documented authenticated requests", async
 });
 
 test("malformed lists and false mutation results are not treated as success", async () => {
-    for (const payload of [{}, [{ ...item, id: 0 }], [{ ...item, createdUtc: "invalid" }], [{ ...item, lastUsedUtc: undefined }]]) {
+    for (const payload of [{}, [{ ...item, id: 0 }], [{ ...item, relyingPartyId: undefined }], [{ ...item, createdUtc: "invalid" }], [{ ...item, lastUsedUtc: undefined }]]) {
         respond = async () => json(payload);
         await assert.rejects(PasskeyManagement.listAsync("token"), { message: "ERROR_PASSKEY_RESPONSE" });
     }
+    respond = async () => json([{ ...item, relyingPartyId: null }]);
+    assert.deepEqual(await PasskeyManagement.listAsync("token"), [{ ...item, relyingPartyId: null }]);
     respond = async () => json(false);
     await assert.rejects(PasskeyManagement.removeAsync("token", 21, "secret"), { message: "ERROR_PASSKEY_RESPONSE" });
     await assert.rejects(PasskeyManagement.renameAsync("token", 0, "x"), { message: "ERROR_INVALID_PARAMETERS" });
@@ -94,6 +96,7 @@ test("shows list details, empty state and removal warning", async () => {
     assert.equal(requests.length, 1);
     assert.equal(findText(root, "PASSKEY_REFRESH"), undefined);
     assert.ok(findText(root, "Laptop"));
+    assert.ok(findText(root, "PASSKEY_RELYING_PARTY_1:stockfleth.eu"));
     assert.ok(findText(root, "PASSKEY_LAST_USED_1:PASSKEY_NEVER_USED"));
     assert.ok(findText(root, "PASSKEY_REMOVE_INFO"));
     assert.ok(findText(root, "PASSKEY_REMOVE_CONFIRM"));

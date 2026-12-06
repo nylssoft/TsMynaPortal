@@ -3,6 +3,7 @@ import { FetchHelper } from "./FetchHelper";
 export type PasskeyInfo = {
     id: number;
     name: string | null;
+    relyingPartyId: string | null;
     createdUtc: string;
     lastUsedUtc: string | null;
     backupEligible: boolean;
@@ -14,6 +15,7 @@ function isPasskeyInfo(value: unknown): value is PasskeyInfo {
     const item = value as Record<string, unknown>;
     return typeof item.id === "number" && Number.isSafeInteger(item.id) && item.id > 0 &&
         (item.name === null || typeof item.name === "string") &&
+        (item.relyingPartyId === null || (typeof item.relyingPartyId === "string" && item.relyingPartyId.length > 0)) &&
         typeof item.createdUtc === "string" && !Number.isNaN(Date.parse(item.createdUtc)) &&
         (item.lastUsedUtc === null || (typeof item.lastUsedUtc === "string" && !Number.isNaN(Date.parse(item.lastUsedUtc)))) &&
         typeof item.backupEligible === "boolean" && typeof item.backupState === "boolean";
