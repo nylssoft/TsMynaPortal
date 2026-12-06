@@ -2,6 +2,7 @@ import { Controls } from "../utils/Controls";
 import { PageContext, Page } from "../PageContext";
 import { Security } from "../utils/Security";
 import { PageType, UserInfoResult } from "../TypeDefinitions";
+import { renderOtherSignIn } from "./OtherSignIn";
 
 /**
  * Page implementation for the Login with PIN page.
@@ -25,8 +26,10 @@ export class LoginPinPage implements Page {
         inputPin.focus();
         const pinHelpDiv: HTMLDivElement = Controls.createDiv(divPin, "form-text", pageContext.locale.translate("INFO_ENTER_PIN"));
         pinHelpDiv.id = "pinhelp-id";
-        const buttonLogin: HTMLButtonElement = Controls.createButton(divRows, "submit", pageContext.locale.translate("BUTTON_LOGIN"), "btn btn-primary");
+        const divLogin: HTMLDivElement = Controls.createDiv(divRows, "col-12");
+        const buttonLogin: HTMLButtonElement = Controls.createButton(divLogin, "submit", pageContext.locale.translate("BUTTON_LOGIN"), "btn btn-primary w-100");
         buttonLogin.addEventListener("click", async (e: MouseEvent) => this.onClickLoginWithPinAsync(e, pageContext, inputPin, alertDiv));
+        renderOtherSignIn(parent, pageContext);
     }
 
     private async onClickLoginWithPinAsync(e: MouseEvent, pageContext: PageContext, inputPin: HTMLInputElement, alertDiv: HTMLDivElement) {
@@ -38,12 +41,7 @@ export class LoginPinPage implements Page {
                 await pageContext.authenticationClient.loginWithPinAsync(inputPin.value);
                 const user: UserInfoResult = await pageContext.authenticationClient.getUserInfoAsync();
                 const encryptionKey: string | null = await Security.getEncryptionKeyAsync(user);
-                if (encryptionKey == null) {
-                    await Security.setEncryptionKeyAsync(user, Security.generateEncryptionKey());
-                    pageContext.pageType = "DATA_PROTECTION";
-                } else {
-                    pageContext.pageType = "DESKTOP";
-                }
+                pageContext.pageType = encryptionKey == null ? "DATA_PROTECTION" : "DESKTOP";
             }
             await pageContext.renderAsync();
         }

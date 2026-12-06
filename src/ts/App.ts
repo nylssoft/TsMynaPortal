@@ -15,6 +15,7 @@ import { NavigationBarPage } from "./pages/NavigationBarPage";
 import { NoteDetailPage } from "./pages/NoteDetailPage";
 import { PasswordChangePage } from "./pages/PasswordChangePage";
 import { PasswordItemDetailPage } from "./pages/PasswordItemDetailPage";
+import { PasskeyManagementPage, SecureAccountPage } from "./pages/AccountSecurityPages";
 import { RequestResetPasswordPage } from "./pages/RequestResetPasswordPage";
 import { PinEditPage } from "./pages/PinEditPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -29,6 +30,7 @@ import { FolderAccessPage } from "./pages/FolderAccessPage";
 import { MarkdownEditPage } from "./pages/MarkdownEditPage";
 import { ManagedUserDetailPage } from "./pages/ManagedUserDetailPage";
 import { WelcomePage } from "./pages/WelcomePage";
+import { Security } from "./utils/Security";
 
 /**
  * Main application class that initializes the application, handles authentication, and renders the UI.
@@ -75,6 +77,8 @@ export class App {
         pageContext.registerPage(new SettingsPage());
         pageContext.registerPage(new PinEditPage());
         pageContext.registerPage(new PasswordChangePage());
+        pageContext.registerPage(new PasskeyManagementPage());
+        pageContext.registerPage(new SecureAccountPage());
         pageContext.registerPage(new TwoFactorEditPage());
         pageContext.registerPage(new RequestResetPasswordPage());
         pageContext.registerPage(new ResetPasswordPage());
@@ -106,7 +110,8 @@ export class App {
         } else {
             await pageContext.authenticationClient.loginWithLongLivedTokenAsync();
             if (pageContext.authenticationClient.isLoggedIn()) {
-                pageContext.pageType = "DESKTOP";
+                const user = await pageContext.authenticationClient.getUserInfoAsync();
+                pageContext.pageType = await Security.getEncryptionKeyAsync(user) == null ? "DATA_PROTECTION" : "DESKTOP";
             } else if (pageContext.authenticationClient.isRequiresPin()) {
                 pageContext.pageType = "LOGIN_PIN";
             } else if (pageContext.authenticationClient.isRequiresPass2()) {

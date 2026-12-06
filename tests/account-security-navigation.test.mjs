@@ -1,0 +1,182 @@
+import { after, before, beforeEach, test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer as createHttpServer } from "node:http";
+import { createServer } from "vite";
+
+let server, AccountSettingsTab, PasskeyManagementPage, SecureAccountPage, PasskeyRegistration;
+let root, requests, records;
+class Element {
+    children = []; listeners = {}; attributes = {}; style = {}; value = ""; checked = false; disabled = false; isConnected = true;
+    constructor(tag) { this.tag = tag; }
+    appendChild(child) { this.children.push(child); return child; }
+    removeChild(child) { this.children.splice(this.children.indexOf(child), 1); }
+    get lastChild() { return this.children.at(-1) ?? null; }
+    setAttribute(key, value) { this.attributes[key] = value; }
+    hasAttribute(key) { return key in this.attributes; }
+    classList = {
+        contains: name => (this.attributes.class ?? "").split(/\s+/).includes(name),
+        add: name => { if (!this.classList.contains(name)) this.attributes.class = `${this.attributes.class ?? ""} ${name}`.trim(); },
+        remove: name => { this.attributes.class = (this.attributes.class ?? "").split(/\s+/).filter(item => item !== name).join(" "); }
+    };
+    addEventListener(type, handler) { this.listeners[type] = handler; }
+    querySelectorAll(tag) { return all(this, node => node.tag === tag); }
+}
+const all = (node, predicate) => [...(predicate(node) ? [node] : []), ...node.children.flatMap(child => all(child, predicate))];
+const byId = id => all(root, element => element.id === id)[0];
+const text = value => all(root, element => element.textContent === value)[0];
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const event = { preventDefault() {} };
+
+before(async () => {
+    server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: { server: createHttpServer() } }, appType: "custom", optimizeDeps: { noDiscovery: true } });
+    ({ AccountSettingsTab } = await server.ssrLoadModule("/src/ts/tabs/AccountSettingsTab.ts"));
+    ({ PasskeyManagementPage, SecureAccountPage } = await server.ssrLoadModule("/src/ts/pages/AccountSecurityPages.ts"));
+    ({ PasskeyRegistration } = await server.ssrLoadModule("/src/ts/utils/PasskeyRegistration.ts"));
+});
+after(async () => { await server.close(); });
+beforeEach(() => {
+    root = new Element("root"); requests = []; records = [];
+    globalThis.document = { createElement: tag => new Element(tag), getElementById: byId };
+    globalThis.window = { fetch: async (url, init) => { requests.push({ url, init }); return new Response(JSON.stringify(records), { status: 200, headers: { "content-type": "application/json" } }); } };
+});
+function context() {
+    return {
+        locale: { translate: key => key, translateError: error => error.message, translateWithArgs: (key, args) => `${key}:${args.join(",")}`, getLanguage: () => "en" },
+        authenticationClient: { isLoggedIn: () => true, getToken: () => "token", getUserInfoAsync: async () => ({ email: "test@example.com", photo: null, useLongLivedToken: false, requires2FA: false, allowResetPassword: true }) },
+        settings: { setLastUsedTabType(tab) { this.selected = tab; } },
+        pageType: "SETTINGS", renderAsync: async function () { this.renders = (this.renders ?? 0) + 1; }
+    };
+}
+
+test("account settings offers separate navigation without rendering the three sections", async () => {
+    const ctx = context();
+    await new AccountSettingsTab().renderAsync(ctx, root, new Element("div"));
+    assert.ok(byId("button-manage-passkeys-id"));
+    assert.ok(byId("button-secure-account-id"));
+    assert.equal(text("PASSKEY_MANAGEMENT_TITLE"), undefined);
+    assert.equal(byId("passkey-password-id"), undefined);
+    assert.equal(byId("secure-account-password-id"), undefined);
+    assert.equal(requests.length, 0);
+    await byId("button-manage-passkeys-id").listeners.click(event);
+    assert.equal(ctx.pageType, "PASSKEY_MANAGEMENT");
+    await byId("button-secure-account-id").listeners.click(event);
+    assert.equal(ctx.pageType, "SECURE_ACCOUNT");
+    assert.equal(ctx.renders, 2);
+});
+
+test("password button uses primary style and shares width while delete toggle still works", async () => {
+    const ctx = context();
+    await new AccountSettingsTab().renderAsync(ctx, root, new Element("div"));
+    const password = byId("button-changepwd-id"), passkeys = byId("button-manage-passkeys-id"), deleteButton = byId("button-delete-account-id");
+    const group = all(root, node => node.children.includes(password))[0];
+    assert.ok(group.children.includes(passkeys));
+    assert.ok(group.classList.contains("d-grid"));
+    assert.equal(password.attributes.class, "btn btn-primary");
+    assert.equal(passkeys.attributes.class, "btn btn-outline-primary");
+    assert.equal(deleteButton.classList.contains("d-none"), true);
+    const toggle = byId("switch-allow-deleteaccount-id");
+    toggle.checked = true;
+    await toggle.listeners.click(event);
+    assert.equal(password.classList.contains("d-none"), true);
+    assert.equal(deleteButton.classList.contains("d-none"), false);
+    toggle.checked = false;
+    await toggle.listeners.click(event);
+    assert.equal(password.classList.contains("d-none"), false);
+    assert.equal(deleteButton.classList.contains("d-none"), true);
+    await password.listeners.click(event);
+    assert.equal(ctx.pageType, "PASSWORD_EDIT");
+    assert.equal(ctx.settings.passwordChanged, false);
+});
+
+test("passkey page groups management and expandable registration and returns to account settings", async () => {
+    const ctx = context();
+    ctx.pageType = "PASSKEY_MANAGEMENT";
+    const page = new PasskeyManagementPage();
+    assert.equal(page.hideNavBar, true);
+    await page.renderAsync(root, ctx);
+    const heading = all(root, element => element.tag === "h4")[0];
+    assert.equal(heading.attributes.class, "my-2");
+    assert.equal(heading.children[0], byId("backbutton-id"));
+    assert.equal(byId("backbutton-id").attributes["aria-label"], "ACCOUNT_SETTINGS_BACK");
+    assert.equal(byId("backbutton-id").children[0].attributes.class, "bi bi-arrow-left");
+    assert.equal(heading.children[1].attributes.class, "ms-4");
+    assert.equal(heading.children[1].textContent, "PASSKEY_MANAGE");
+    assert.equal(requests.length, 0);
+    const management = all(root, element => element.tag === "details" && element.children.some(child => child.textContent === "PASSKEY_MANAGEMENT_TITLE"))[0];
+    assert.ok(management);
+    assert.equal(management.hasAttribute("open"), false);
+    management.setAttribute("open", "");
+    management.listeners.toggle();
+    await tick();
+    assert.ok(text("PASSKEY_EMPTY"));
+    const details = all(root, element => element.tag === "details" && element.children.some(child => child.textContent === "PASSKEY_REGISTRATION_TITLE"))[0];
+    assert.ok(details);
+    assert.equal(details.hasAttribute("open"), false);
+    byId("passkey-password-id").value = "secret";
+    details.listeners.toggle();
+    assert.equal(byId("passkey-password-id").value, "");
+    assert.equal(byId("secure-account-password-id"), undefined);
+    await byId("backbutton-id").listeners.click(event);
+    assert.equal(ctx.pageType, "SETTINGS");
+    assert.equal(ctx.settings.selected, "ACCOUNT_SETTINGS");
+    assert.equal(ctx.renders, 1);
+});
+
+test("registration keeps navigation disabled until completion and refreshes the passkey list", async () => {
+    const originalSupported = PasskeyRegistration.isSupported, originalRegister = PasskeyRegistration.registerAsync;
+    let release;
+    PasskeyRegistration.isSupported = () => true;
+    PasskeyRegistration.registerAsync = () => new Promise(resolve => { release = resolve; });
+    try {
+        const ctx = context(); ctx.pageType = "PASSKEY_MANAGEMENT";
+        await new PasskeyManagementPage().renderAsync(root, ctx);
+        const management = all(root, element => element.tag === "details" && element.children.some(child => child.textContent === "PASSKEY_MANAGEMENT_TITLE"))[0];
+        management.setAttribute("open", "");
+        management.listeners.toggle();
+        await tick();
+        byId("passkey-password-id").value = "secret";
+        const form = all(root, element => element.tag === "form")[0];
+        const pending = form.listeners.submit(event);
+        assert.equal(byId("backbutton-id").disabled, true);
+        let prevented = false;
+        text("PASSKEY_REGISTRATION_TITLE").listeners.click({ preventDefault() { prevented = true; } });
+        assert.equal(prevented, true);
+        await form.listeners.submit(event);
+        await byId("backbutton-id").listeners.click(event);
+        assert.equal(ctx.pageType, "PASSKEY_MANAGEMENT");
+        records = [{ id: 21, name: "Laptop", createdUtc: "2026-12-01T10:00:00Z", lastUsedUtc: null, backupEligible: true, backupState: false }];
+        release(); await pending;
+        assert.equal(byId("backbutton-id").disabled, false);
+        assert.ok(text("PASSKEY_REGISTRATION_SUCCESS"));
+        assert.ok(text("Laptop"));
+    } finally { PasskeyRegistration.isSupported = originalSupported; PasskeyRegistration.registerAsync = originalRegister; }
+});
+
+test("secure account page returns to settings and keeps a rejection visible while pending", async () => {
+    const ctx = context(); ctx.pageType = "SECURE_ACCOUNT";
+    let reject;
+    ctx.authenticationClient.secureAccountAsync = () => new Promise((_resolve, fail) => { reject = fail; });
+    const page = new SecureAccountPage();
+    assert.equal(page.hideNavBar, true);
+    await page.renderAsync(root, ctx);
+    const heading = all(root, element => element.tag === "h4")[0];
+    assert.equal(heading.attributes.class, "my-2");
+    assert.equal(heading.children[0], byId("backbutton-id"));
+    assert.equal(heading.children[0].children[0].attributes.class, "bi bi-arrow-left");
+    assert.equal(heading.children[1].textContent, "SECURE_ACCOUNT_TITLE");
+    assert.ok(text("SECURE_ACCOUNT_WARNING"));
+    assert.equal(byId("passkey-password-id"), undefined);
+    byId("secure-account-password-id").value = "secret";
+    byId("secure-account-confirm-id").checked = true;
+    const form = all(root, element => element.tag === "form")[0];
+    const pending = form.listeners.submit(event);
+    assert.equal(byId("backbutton-id").disabled, true);
+    await byId("backbutton-id").listeners.click(event);
+    assert.equal(ctx.pageType, "SECURE_ACCOUNT");
+    reject(new Error("ERROR_INVALID_OLD_PWD")); await pending;
+    assert.ok(text("ERROR_INVALID_OLD_PWD"));
+    assert.equal(byId("backbutton-id").disabled, false);
+    await byId("backbutton-id").listeners.click(event);
+    assert.equal(ctx.pageType, "SETTINGS");
+    assert.equal(ctx.settings.selected, "ACCOUNT_SETTINGS");
+});

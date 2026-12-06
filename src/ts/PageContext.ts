@@ -61,6 +61,7 @@ export class PageContext {
     markdownPages: string[] = [];
     // current page
     pageType: PageType = "WELCOME";
+    secureAccountNotice: "secured" | "uncertain" | null = null;
     // all page registrations
     private readonly pageRegistrations = new Map<PageType, Page>();
     // auto logout settings

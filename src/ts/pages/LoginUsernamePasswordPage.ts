@@ -1,6 +1,7 @@
 import { Controls } from "../utils/Controls";
 import { PageContext, Page } from "../PageContext";
 import { Security } from "../utils/Security";
+import { PasskeyAuthentication } from "../utils/PasskeyAuthentication";
 import { PageType, UserInfoResult } from "../TypeDefinitions";
 
 /**
@@ -37,7 +38,44 @@ export class LoginUsernamePasswordPage implements Page {
         inputStaySignedIn.checked = true;
         Controls.createLabel(divSaySignedIn, "staysignedin-id", "form-check-label", pageContext.locale.translate("STAY_SIGNED_IN"));
         const buttonLogin: HTMLButtonElement = Controls.createButton(divRows, "submit", pageContext.locale.translate("BUTTON_LOGIN"), "btn btn-primary");
-        buttonLogin.addEventListener("click", async (e: MouseEvent) => this.onClickLoginWithUsernameAndPasswordAsync(e, pageContext, inputUsername, inputPassword, inputStaySignedIn, alertDiv));
+        const buttonPasskey = Controls.createButton(divRows, "button", pageContext.locale.translate("PASSKEY_SIGN_IN"), "btn btn-outline-primary");
+        buttonPasskey.disabled = !PasskeyAuthentication.isSupported();
+        if (buttonPasskey.disabled) Controls.createParagraph(divRows, "form-text", pageContext.locale.translate("ERROR_PASSKEY_BROWSER_UNSUPPORTED"));
+        formElement.addEventListener("submit", async e => {
+            e.preventDefault();
+            if (buttonLogin.disabled) return;
+            buttonLogin.disabled = true;
+            buttonPasskey.disabled = true;
+            try {
+                await this.onClickLoginWithUsernameAndPasswordAsync(e, pageContext, inputUsername, inputPassword, inputStaySignedIn, alertDiv);
+            } finally {
+                buttonLogin.disabled = false;
+                buttonPasskey.disabled = !PasskeyAuthentication.isSupported();
+            }
+        });
+        buttonPasskey.addEventListener("click", async () => {
+            buttonLogin.disabled = true;
+            buttonPasskey.disabled = true;
+            Controls.removeAllChildren(alertDiv);
+            try {
+                pageContext.authenticationClient.setUseLongLivedToken(inputStaySignedIn.checked);
+                await pageContext.authenticationClient.loginWithPasskeyAsync(pageContext.locale.getLanguage(), () => parent.isConnected && pageContext.pageType === "LOGIN_USERNAME_PASSWORD");
+                const user = await pageContext.authenticationClient.getUserInfoAsync();
+                const key = await Security.getEncryptionKeyAsync(user);
+                if (!parent.isConnected || pageContext.pageType !== "LOGIN_USERNAME_PASSWORD") return;
+                pageContext.pageType = key == null ? "DATA_PROTECTION" : "DESKTOP";
+                await pageContext.renderAsync();
+            } catch (error: unknown) {
+                const key = error instanceof DOMException && error.name === "NotAllowedError" ? "ERROR_PASSKEY_SIGN_IN_CANCELLED" :
+                    error instanceof DOMException && error.name === "SecurityError" ? "ERROR_PASSKEY_SIGN_IN_SECURITY" : null;
+                const message = key ? pageContext.locale.translate(key) : pageContext.locale.translateError(error);
+                Controls.createAlert(alertDiv, pageContext.authenticationClient.isLoggedIn() ?
+                    `${message} ${pageContext.locale.translate("ERROR_PASSKEY_POST_LOGIN")}` : message);
+            } finally {
+                buttonLogin.disabled = pageContext.authenticationClient.isLoggedIn();
+                buttonPasskey.disabled = pageContext.authenticationClient.isLoggedIn() || !PasskeyAuthentication.isSupported();
+            }
+        });
         const aRequestResetPassword: HTMLAnchorElement = Controls.createAnchor(parent, "/resetpassword", pageContext.locale.translate("INFO_PWD_LOST"), "mt-3 d-block");
         aRequestResetPassword.addEventListener("click", async (e: MouseEvent) => {
             e.preventDefault();
@@ -46,9 +84,14 @@ export class LoginUsernamePasswordPage implements Page {
             pageContext.dataEmail = "";
             await pageContext.renderAsync();
         });
+        if (pageContext.secureAccountNotice) {
+            const secured = pageContext.secureAccountNotice === "secured";
+            Controls.createAlert(alertDiv, pageContext.locale.translate(secured ? "SECURE_ACCOUNT_SUCCESS" : "SECURE_ACCOUNT_UNCERTAIN"), secured ? "alert-success" : "alert-warning");
+            pageContext.secureAccountNotice = null;
+        }
     }
 
-    private async onClickLoginWithUsernameAndPasswordAsync(e: MouseEvent, pageContext: PageContext, inputUsername: HTMLInputElement, inputPassword: HTMLInputElement, staySignedIn: HTMLInputElement, alertDiv: HTMLDivElement) {
+    private async onClickLoginWithUsernameAndPasswordAsync(e: Event, pageContext: PageContext, inputUsername: HTMLInputElement, inputPassword: HTMLInputElement, staySignedIn: HTMLInputElement, alertDiv: HTMLDivElement) {
         e.preventDefault();
         try {
             pageContext.authenticationClient.setUseLongLivedToken(staySignedIn.checked);
@@ -58,12 +101,7 @@ export class LoginUsernamePasswordPage implements Page {
             } else {
                 const user: UserInfoResult = await pageContext.authenticationClient.getUserInfoAsync();
                 const encryptionKey: string | null = await Security.getEncryptionKeyAsync(user);
-                if (encryptionKey == null) {
-                    await Security.setEncryptionKeyAsync(user, Security.generateEncryptionKey());
-                    pageContext.pageType = "DATA_PROTECTION";
-                } else {
-                    pageContext.pageType = "DESKTOP";
-                }
+                pageContext.pageType = encryptionKey == null ? "DATA_PROTECTION" : "DESKTOP";
             }
             await pageContext.renderAsync();
         }

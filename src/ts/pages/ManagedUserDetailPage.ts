@@ -37,14 +37,14 @@ export class ManagedUserDetailPage implements Page {
             if (!user) throw new Error("ERROR_INVALID_PARAMETERS");
             const used = await UserAdministrationService.getStorageAsync(token, user.id);
             const card = Controls.createDiv(parent, "card p-3 shadow-sm");
-            this.renderDetails(card, context, token, user, used, alerts, back);
+            this.renderDetails(card, context, token, user, used, alerts, back, administrator.id !== user.id);
         } catch (error: unknown) {
             Controls.createAlert(alerts, locale.translateError(error));
         }
     }
 
     private renderDetails(parent: HTMLElement, context: PageContext, token: string, user: ManagedUser, used: number,
-        alerts: HTMLDivElement, back: HTMLButtonElement): void {
+        alerts: HTMLDivElement, back: HTMLButtonElement, allowTwoFactorReset: boolean): void {
         const locale = context.locale;
         const fieldset = Controls.createElement(parent, "fieldset") as HTMLFieldSetElement;
         if (user.photo) {
@@ -67,18 +67,23 @@ export class ManagedUserDetailPage implements Page {
         const quota = Controls.createInput(quotaDiv, "number", "admin-quota-id", "form-control");
         quota.min = "2"; quota.max = "1000"; quota.step = "1";
         quota.value = String(user.storageQuota / MB);
-        const update = async (operation: () => Promise<boolean>, onSuccess: () => void, onFailure: () => void): Promise<void> => {
+        const update = async (operation: () => Promise<boolean>, onSuccess: () => void, onFailure: () => void, uncertainMessage?: string, onUnchanged?: () => void): Promise<void> => {
             if (fieldset.disabled) return;
             fieldset.disabled = true;
             back.disabled = true;
             Controls.removeAllChildren(alerts);
             try {
-                if (!await operation()) throw new Error("ERROR_ADMIN_USER_UNCHANGED");
+                if (!await operation()) {
+                    if (onUnchanged) { onUnchanged(); return; }
+                    throw new Error("ERROR_ADMIN_USER_UNCHANGED");
+                }
                 onSuccess();
                 context.authenticationClient.resetUserInfo();
             } catch (error: unknown) {
                 onFailure();
-                Controls.createAlert(alerts, locale.translateWithArgs("ADMIN_USER_UPDATE_FAILED_1", [locale.translateError(error)]));
+                const message = uncertainMessage ? `${locale.translateError(error)} ${locale.translate(uncertainMessage)}` :
+                    locale.translateWithArgs("ADMIN_USER_UPDATE_FAILED_1", [locale.translateError(error)]);
+                Controls.createAlert(alerts, message);
             } finally {
                 fieldset.disabled = false;
                 back.disabled = false;
@@ -118,6 +123,27 @@ export class ManagedUserDetailPage implements Page {
         if (user.accountLocked) {
             const unlock = Controls.createButton(fieldset, "button", locale.translate("ADMIN_USER_UNLOCK"), "btn btn-outline-primary mt-3");
             unlock.addEventListener("click", () => { void update(() => UserAdministrationService.unlockAsync(token, user.name), () => { user.accountLocked = false; locked.hidden = true; unlock.hidden = true; }, () => {}); });
+        }
+        if (allowTwoFactorReset) {
+            const details = Controls.createElement(fieldset, "details", "mt-3");
+            Controls.createElement(details, "summary", "text-danger", locale.translate("ADMIN_RESET_2FA"));
+            Controls.createParagraph(details, "mt-2", locale.translate("ADMIN_RESET_2FA_WARNING"));
+            const form = Controls.createForm(details);
+            const confirmation = Controls.createDiv(form, "form-check");
+            const confirm = Controls.createInput(confirmation, "checkbox", "admin-reset-2fa-confirm-id", "form-check-input");
+            confirm.required = true;
+            Controls.createLabel(confirmation, confirm.id, "form-check-label", locale.translate("ADMIN_RESET_2FA_CONFIRM"));
+            Controls.createButton(form, "submit", locale.translate("ADMIN_RESET_2FA"), "btn btn-danger mt-2");
+            details.addEventListener("toggle", () => { if (!details.hasAttribute("open")) confirm.checked = false; });
+            form.addEventListener("submit", event => {
+                event.preventDefault();
+                if (!confirm.checked || fieldset.disabled) return;
+                confirm.checked = false;
+                void update(() => UserAdministrationService.resetTwoFactorAsync(token, user.id, locale.getLanguage()),
+                    () => { details.removeAttribute("open"); Controls.createAlert(alerts, locale.translate("ADMIN_RESET_2FA_SUCCESS"), "alert-success"); },
+                    () => {}, "ADMIN_RESET_2FA_UNCERTAIN",
+                    () => { Controls.createAlert(alerts, locale.translate("ADMIN_RESET_2FA_NOT_CONFIGURED")); });
+            });
         }
     }
 }
