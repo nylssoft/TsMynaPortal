@@ -6,6 +6,7 @@ export class SecureAccountSection {
         const locale = context.locale;
         const section = Controls.createElement(parent, "section", "card p-4 shadow-sm mt-3 border-danger");
         section.style.maxWidth = "600px";
+        Controls.createHeading(section, 5, "h5", locale.translate("SECURE_ACCOUNT_TITLE"));
         Controls.createParagraph(section, "", locale.translate("SECURE_ACCOUNT_WARNING"));
         Controls.createParagraph(section, "", locale.translate("SECURE_ACCOUNT_UNCHANGED"));
         Controls.createParagraph(section, "", locale.translate("SECURE_ACCOUNT_ADVICE"));

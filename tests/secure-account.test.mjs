@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer as createHttpServer } from "node:http";
 import { createServer } from "vite";
 
-let server, AuthenticationClient, SecureAccountSection, LoginUsernamePasswordPage;
+let server, AuthenticationClient, SecureAccountSection, DeleteAccountSection, DeleteDataSection, PasswordManagerService, ContactService, LoginUsernamePasswordPage;
 let requests, respond;
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
@@ -33,6 +33,10 @@ before(async () => {
     server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: { server: createHttpServer() } }, appType: "custom", optimizeDeps: { noDiscovery: true } });
     ({ AuthenticationClient } = await server.ssrLoadModule("/src/ts/AuthenticationClient.ts"));
     ({ SecureAccountSection } = await server.ssrLoadModule("/src/ts/tabs/SecureAccountSection.ts"));
+    ({ DeleteAccountSection } = await server.ssrLoadModule("/src/ts/tabs/DeleteAccountSection.ts"));
+    ({ DeleteDataSection } = await server.ssrLoadModule("/src/ts/tabs/DeleteDataSection.ts"));
+    ({ PasswordManagerService } = await server.ssrLoadModule("/src/ts/services/PasswordManagerService.ts"));
+    ({ ContactService } = await server.ssrLoadModule("/src/ts/services/ContactService.ts"));
     ({ LoginUsernamePasswordPage } = await server.ssrLoadModule("/src/ts/pages/LoginUsernamePasswordPage.ts"));
 });
 after(async () => { await server.close(); });
@@ -74,6 +78,153 @@ test("successful security request has correct shape and clears authentication wi
     assert.equal(requests[0].init.headers["Content-Type"], "application/json");
     assert.deepEqual(JSON.parse(requests[0].init.body), { password: "secret" });
     assertCleared(client);
+});
+
+test("category deletion sends confirmed requests to each route and invalidates cached user data", async () => {
+    const client = new AuthenticationClient();
+    const paths = { notes: "/api/pwdman/notes", diary: "/api/pwdman/diary", documents: "/api/pwdman/documents", passwords: "/api/pwdman/file", contacts: "/api/contacts" };
+    for (const [category, path] of Object.entries(paths)) {
+        client.userInfo = { hasContacts: true };
+        assert.equal(await client.deleteDataCategoryAsync(category, "secret"), "deleted");
+        const request = requests.at(-1);
+        assert.equal(request.url, path);
+        assert.equal(request.init.method, "DELETE");
+        assert.equal(request.init.headers.token, "token");
+        assert.deepEqual(JSON.parse(request.init.body), { password: "secret" });
+        assert.equal(client.userInfo, null);
+    }
+    respond = async () => json(false);
+    assert.equal(await client.deleteDataCategoryAsync("notes", "secret"), "empty");
+    respond = async () => json({ title: "ERROR_INVALID_OLD_PWD" }, 400);
+    await assert.rejects(client.deleteDataCategoryAsync("notes", "wrong"), { message: "ERROR_INVALID_OLD_PWD" });
+    assert.equal(client.getToken(), "token");
+    client.userInfo = { hasNotes: true };
+    respond = async () => { throw new Error("network"); };
+    assert.equal(await client.deleteDataCategoryAsync("notes", "secret"), "uncertain");
+    assert.equal(client.userInfo, null);
+    assert.equal(client.getToken(), "token");
+});
+
+test("a late category result does not invalidate a replacement session", async () => {
+    let release;
+    respond = () => new Promise(resolve => { release = resolve; });
+    const client = new AuthenticationClient();
+    const pending = client.deleteDataCategoryAsync("documents", "secret");
+    client.authResult = { token: "replacement", requiresPin: false, requiresPass2: false };
+    client.userInfo = { hasDocuments: true };
+    release(json(true));
+    assert.equal(await pending, "session-changed");
+    assert.equal(client.getToken(), "replacement");
+    assert.deepEqual(client.userInfo, { hasDocuments: true });
+});
+
+test("category deletion form requires confirmation and prevents concurrent submissions", async () => {
+    const root = new Element("root");
+    let release, calls = 0, busy = false;
+    const context = { locale, authenticationClient: { deleteDataCategoryAsync: (category, password) => {
+        assert.equal(category, "notes"); assert.equal(password, "secret"); calls++;
+        return new Promise(resolve => { release = resolve; });
+    } } };
+    DeleteDataSection.render(root, context, value => { busy = value; });
+    const form = all(root, e => e.tag === "form")[0];
+    const password = byId(root, "delete-data-notes-password"), confirm = byId(root, "delete-data-notes-confirm");
+    password.value = "secret";
+    await form.listeners.submit({ preventDefault() {} });
+    assert.equal(calls, 0);
+    password.value = "secret"; confirm.checked = true;
+    const pending = form.listeners.submit({ preventDefault() {} });
+    assert.equal(busy, true); assert.equal(password.value, "");
+    await form.listeners.submit({ preventDefault() {} });
+    assert.equal(calls, 1);
+    release("deleted"); await pending;
+    assert.equal(busy, false);
+    assert.ok(findText(root, "DELETE_DATA_SUCCESS"));
+    assert.equal(confirm.checked, false);
+});
+
+test("deleting the final password or contact saves an empty collection instead of using bulk delete", async () => {
+    const original = [PasswordManagerService.getPasswordFileAsync, PasswordManagerService.savePasswordFileAsync, ContactService.getContactsAsync, ContactService.saveContactsAsync];
+    const saved = [];
+    try {
+        PasswordManagerService.getPasswordFileAsync = async () => ({ nextId: 2, items: [{ id: 1 }] });
+        PasswordManagerService.savePasswordFileAsync = async (_token, _user, items) => saved.push(items);
+        ContactService.getContactsAsync = async () => ({ nextId: 2, version: 1, items: [{ id: 1 }] });
+        ContactService.saveContactsAsync = async (_token, _user, contacts) => saved.push(contacts.items);
+        const user = { hasPasswordManagerFile: true, hasContacts: true };
+        await PasswordManagerService.deletePasswordItemAsync("token", user, 1);
+        await ContactService.deleteContactAsync("token", user, 1);
+        assert.deepEqual(saved, [[], []]);
+        assert.equal(user.hasPasswordManagerFile, true);
+        assert.equal(user.hasContacts, true);
+        assert.equal(requests.length, 0);
+    } finally {
+        [PasswordManagerService.getPasswordFileAsync, PasswordManagerService.savePasswordFileAsync, ContactService.getContactsAsync, ContactService.saveContactsAsync] = original;
+    }
+});
+
+test("self-deletion sends a password and distinguishes rejection, success and uncertain responses", async () => {
+    const client = new AuthenticationClient();
+    client.getUserInfoAsync = async () => ({ id: 123 });
+    respond = async () => json({ title: "ERROR_USERMANAGER_REQUIRED" }, 400);
+    await assert.rejects(client.deleteAccountAsync("secret"), { message: "ERROR_USERMANAGER_REQUIRED" });
+    respond = async () => json({ title: "ERROR_INVALID_OLD_PWD" }, 400);
+    await assert.rejects(client.deleteAccountAsync("wrong"), { message: "ERROR_INVALID_OLD_PWD" });
+    assert.equal(client.getToken(), "token");
+    assert.equal(requests[0].url, "/api/pwdman/user/self");
+    assert.equal(requests[0].init.method, "DELETE");
+    assert.equal(requests[0].init.headers.token, "token");
+    assert.deepEqual(JSON.parse(requests[0].init.body), { password: "secret" });
+    respond = async () => json(true);
+    assert.equal(await client.deleteAccountAsync("secret"), "deleted");
+    assert.equal(client.getToken(), null);
+    assert.equal(window.sessionStorage.getItem("encryptkey-123"), null);
+    window.sessionStorage.setItem("authresult", JSON.stringify({ token: "token", requiresPin: false, requiresPass2: false }));
+    window.sessionStorage.setItem("encryptkey-123", "session-key");
+    const uncertain = new AuthenticationClient();
+    uncertain.getUserInfoAsync = async () => ({ id: 123 });
+    respond = async () => { throw new Error("network"); };
+    assert.equal(await uncertain.deleteAccountAsync("secret"), "uncertain");
+    assert.equal(uncertain.getToken(), null);
+    assert.equal(window.sessionStorage.getItem("encryptkey-123"), "session-key");
+});
+
+test("self-deletion does not clear a replacement session after a late response", async () => {
+    let release;
+    respond = () => new Promise(resolve => { release = resolve; });
+    const client = new AuthenticationClient();
+    client.getUserInfoAsync = async () => ({ id: 123 });
+    const pending = client.deleteAccountAsync("secret");
+    await Promise.resolve();
+    client.authResult = { token: "replacement", requiresPin: false, requiresPass2: false };
+    window.sessionStorage.setItem("authresult", JSON.stringify(client.authResult));
+    release(json(true));
+    assert.equal(await pending, "session-changed");
+    assert.equal(client.getToken(), "replacement");
+    assert.equal(window.sessionStorage.getItem("encryptkey-123"), "session-key");
+});
+
+test("self-deletion requires confirmation and blocks duplicate requests", async () => {
+    const root = new Element("root");
+    let release, calls = 0;
+    const context = { locale, pageType: "SECURE_ACCOUNT", authenticationClient: { deleteAccountAsync: () => { calls++; return new Promise(resolve => { release = resolve; }); } }, renderAsync: async () => {} };
+    let busy = false;
+    DeleteAccountSection.render(root, context, value => { busy = value; });
+    const form = all(root, e => e.tag === "form")[0];
+    const password = byId(root, "delete-account-password-id");
+    const confirm = byId(root, "delete-account-confirm-id");
+    password.value = "secret";
+    await form.listeners.submit({ preventDefault() {} });
+    assert.equal(calls, 0);
+    password.value = "secret"; confirm.checked = true;
+    const pending = form.listeners.submit({ preventDefault() {} });
+    assert.equal(password.value, "");
+    assert.equal(busy, true);
+    await form.listeners.submit({ preventDefault() {} });
+    assert.equal(calls, 1);
+    release("deleted"); await pending;
+    assert.equal(context.deleteAccountNotice, "deleted");
+    assert.equal(context.pageType, "LOGIN_USERNAME_PASSWORD");
+    assert.equal(busy, false);
 });
 
 test("definite server rejections retain the original session", async () => {

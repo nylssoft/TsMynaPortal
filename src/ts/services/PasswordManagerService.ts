@@ -69,12 +69,7 @@ export class PasswordManagerService {
         const item: PasswordItemResult | undefined = passwordItems.items.find(p => p.id == id);
         if (item) {
             passwordItems.items = passwordItems.items.filter(p => p.id != id);
-            if (passwordItems.items.length == 0) {
-                await FetchHelper.fetchAsync("/api/pwdman/file", { method: "DELETE", headers: { "token": token } });
-                user.hasPasswordManagerFile = false;
-            } else {
-                await this.savePasswordFileAsync(token, user, passwordItems.items);
-            }
+            await this.savePasswordFileAsync(token, user, passwordItems.items);
         }
     }
 

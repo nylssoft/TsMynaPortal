@@ -89,6 +89,11 @@ export class LoginUsernamePasswordPage implements Page {
             Controls.createAlert(alertDiv, pageContext.locale.translate(secured ? "SECURE_ACCOUNT_SUCCESS" : "SECURE_ACCOUNT_UNCERTAIN"), secured ? "alert-success" : "alert-warning");
             pageContext.secureAccountNotice = null;
         }
+        if (pageContext.deleteAccountNotice) {
+            const deleted = pageContext.deleteAccountNotice === "deleted";
+            Controls.createAlert(alertDiv, pageContext.locale.translate(deleted ? "INFO_ACCOUNT_DELETED" : "DELETE_ACCOUNT_UNCERTAIN"), deleted ? "alert-success" : "alert-warning");
+            pageContext.deleteAccountNotice = null;
+        }
     }
 
     private async onClickLoginWithUsernameAndPasswordAsync(e: Event, pageContext: PageContext, inputUsername: HTMLInputElement, inputPassword: HTMLInputElement, staySignedIn: HTMLInputElement, alertDiv: HTMLDivElement) {

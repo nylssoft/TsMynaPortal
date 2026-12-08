@@ -35,12 +35,7 @@ export class ContactService {
         const item: ContactResult | undefined = contacts.items.find(c => c.id == id);
         if (item) {
             contacts.items = contacts.items.filter(c => c.id != id);
-            if (contacts.items.length == 0) {
-                await FetchHelper.fetchAsync("/api/contacts", { method: "DELETE", headers: { "token": token } });
-                user.hasContacts = false;
-            } else {
-                await this.saveContactsAsync(token, user, contacts);
-            }
+            await this.saveContactsAsync(token, user, contacts);
         }
     }
 

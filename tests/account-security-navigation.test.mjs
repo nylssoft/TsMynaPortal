@@ -64,25 +64,17 @@ test("account settings offers separate navigation without rendering the three se
     assert.equal(ctx.renders, 2);
 });
 
-test("password button uses primary style and shares width while delete toggle still works", async () => {
+test("password and passkey buttons retain their styles and account deletion is on the management page", async () => {
     const ctx = context();
     await new AccountSettingsTab().renderAsync(ctx, root, new Element("div"));
-    const password = byId("button-changepwd-id"), passkeys = byId("button-manage-passkeys-id"), deleteButton = byId("button-delete-account-id");
+    const password = byId("button-changepwd-id"), passkeys = byId("button-manage-passkeys-id");
     const group = all(root, node => node.children.includes(password))[0];
     assert.ok(group.children.includes(passkeys));
     assert.ok(group.classList.contains("d-grid"));
     assert.equal(password.attributes.class, "btn btn-primary");
     assert.equal(passkeys.attributes.class, "btn btn-outline-primary");
-    assert.equal(deleteButton.classList.contains("d-none"), true);
-    const toggle = byId("switch-allow-deleteaccount-id");
-    toggle.checked = true;
-    await toggle.listeners.click(event);
-    assert.equal(password.classList.contains("d-none"), true);
-    assert.equal(deleteButton.classList.contains("d-none"), false);
-    toggle.checked = false;
-    await toggle.listeners.click(event);
-    assert.equal(password.classList.contains("d-none"), false);
-    assert.equal(deleteButton.classList.contains("d-none"), true);
+    assert.equal(byId("button-delete-account-id"), undefined);
+    assert.equal(byId("switch-allow-deleteaccount-id"), undefined);
     await password.listeners.click(event);
     assert.equal(ctx.pageType, "PASSWORD_EDIT");
     assert.equal(ctx.settings.passwordChanged, false);
@@ -152,6 +144,27 @@ test("registration keeps navigation disabled until completion and refreshes the 
     } finally { PasskeyRegistration.isSupported = originalSupported; PasskeyRegistration.registerAsync = originalRegister; }
 });
 
+test("category deletion blocks navigation and other account actions until it finishes", async () => {
+    const ctx = context(); ctx.pageType = "SECURE_ACCOUNT";
+    let release;
+    ctx.authenticationClient.deleteDataCategoryAsync = () => new Promise(resolve => { release = resolve; });
+    await new SecureAccountPage().renderAsync(root, ctx);
+    const fields = root.children.filter(node => node.tag === "fieldset");
+    assert.equal(fields.length, 3);
+    byId("delete-data-notes-password").value = "secret";
+    byId("delete-data-notes-confirm").checked = true;
+    const form = all(fields[1], node => node.tag === "form")[0];
+    const pending = form.listeners.submit(event);
+    assert.equal(byId("backbutton-id").disabled, true);
+    assert.equal(fields[0].disabled, true);
+    assert.equal(fields[2].disabled, true);
+    release("empty"); await pending;
+    assert.ok(text("DELETE_DATA_EMPTY"));
+    assert.equal(byId("backbutton-id").disabled, false);
+    assert.equal(fields[0].disabled, false);
+    assert.equal(fields[2].disabled, false);
+});
+
 test("secure account page returns to settings and keeps a rejection visible while pending", async () => {
     const ctx = context(); ctx.pageType = "SECURE_ACCOUNT";
     let reject;
@@ -163,8 +176,13 @@ test("secure account page returns to settings and keeps a rejection visible whil
     assert.equal(heading.attributes.class, "my-2");
     assert.equal(heading.children[0], byId("backbutton-id"));
     assert.equal(heading.children[0].children[0].attributes.class, "bi bi-arrow-left");
-    assert.equal(heading.children[1].textContent, "SECURE_ACCOUNT_TITLE");
+    assert.equal(heading.children[1].textContent, "ACCOUNT_MANAGEMENT_TITLE");
+    const secureTitle = text("SECURE_ACCOUNT_TITLE");
+    assert.equal(secureTitle.tag, "h5");
+    assert.equal(secureTitle.attributes.class, "h5");
+    assert.equal(secureTitle, all(root, element => element.tag === "section")[0].children[0]);
     assert.ok(text("SECURE_ACCOUNT_WARNING"));
+    assert.ok(text("DELETE_ACCOUNT_WARNING"));
     assert.equal(byId("passkey-password-id"), undefined);
     byId("secure-account-password-id").value = "secret";
     byId("secure-account-confirm-id").checked = true;
