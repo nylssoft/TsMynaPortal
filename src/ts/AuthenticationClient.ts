@@ -5,6 +5,8 @@ import { AuthResult, ClientInfo, UserInfoResult, AuditResult, TwoFactorResult, R
 
 class SecureAccountRejectedError extends Error {}
 
+export type DataCategory = "notes" | "diary" | "documents" | "passwords" | "contacts";
+
 /**
  * Provides methods for managing authentication of the current user.
  */
@@ -542,16 +544,77 @@ export class AuthenticationClient {
         return await resp.json() as UserInfoResult;
     }
 
-    public async deleteAccountAsync(): Promise<void> {
-        const token: string | null = this.getToken();
-        if (token == null) throw new Error("ERROR_INVALID_PARAMETERS");
-        const user: UserInfoResult | null = await this.getUserInfoAsync();
-        await FetchHelper.fetchAsync("/api/pwdman/user", {
-            method: "DELETE",
-            headers: { "Accept": "application/json", "Content-Type": "application/json", "token": token },
-            body: JSON.stringify(user.name)
-        });
-        await this.logoutAsync();
+    public async deleteDataCategoryAsync(category: DataCategory, password: string): Promise<"deleted" | "empty" | "uncertain" | "session-changed"> {
+        const token = this.getToken();
+        if (!token || !this.isLoggedIn()) throw new Error("ERROR_INVALID_TOKEN");
+        if (!password) throw new Error("ERROR_MISSING_INPUT");
+        const paths: Record<DataCategory, string> = {
+            notes: "/api/pwdman/notes", diary: "/api/pwdman/diary", documents: "/api/pwdman/documents",
+            passwords: "/api/pwdman/file", contacts: "/api/contacts"
+        };
+        let outcome: "deleted" | "empty" | "uncertain" = "uncertain";
+        try {
+            const response = await FetchHelper.fetchAsync(paths[category], {
+                method: "DELETE", headers: { "Content-Type": "application/json", token },
+                body: JSON.stringify({ password })
+            }, Array.from({ length: 100 }, (_, index) => 400 + index));
+            const result: unknown = await response.json();
+            if (response.status === 200 && typeof result === "boolean") {
+                outcome = result ? "deleted" : "empty";
+            } else if (!response.ok && typeof result === "object" && result !== null && "title" in result && typeof result.title === "string") {
+                const code = result.title.split(":", 1)[0];
+                const rejections: Record<string, number> = {
+                    ERROR_INVALID_OLD_PWD: 400, ERROR_INVALID_PWD: 401, ERROR_UNAUTHORIZED_AND_LOCKED: 401,
+                    ERROR_ACCOUNT_LOCKED_1: 401, ERROR_ACCOUNT_LOGIN_DISABLED: 401, ERROR_INVALID_TOKEN: 401,
+                    ERROR_ACCESS_DENIED: 403, ERROR_REQUIRES_2FA: 404, ERROR_ACCOUNT_SECURITY_CONFLICT: 409
+                };
+                if (rejections[code] === response.status) throw new SecureAccountRejectedError(result.title);
+            }
+        } catch (error: unknown) {
+            if (this.getToken() !== token) return "session-changed";
+            if (error instanceof SecureAccountRejectedError) throw error;
+            console.error("Data deletion outcome could not be confirmed:", error);
+        }
+        if (this.getToken() !== token) return "session-changed";
+        this.resetUserInfo();
+        return outcome;
+    }
+
+    public async deleteAccountAsync(password: string): Promise<"deleted" | "uncertain" | "session-changed"> {
+        const token = this.getToken();
+        const storedLongLivedToken = this.lltoken;
+        if (!token || !this.isLoggedIn()) throw new Error("ERROR_INVALID_TOKEN");
+        if (!password) throw new Error("ERROR_MISSING_INPUT");
+        const user = await this.getUserInfoAsync();
+        if (this.getToken() !== token) return "session-changed";
+        let outcome: "deleted" | "uncertain" = "uncertain";
+        try {
+            const response = await FetchHelper.fetchAsync("/api/pwdman/user/self", {
+                method: "DELETE", headers: { "Content-Type": "application/json", token },
+                body: JSON.stringify({ password })
+            }, Array.from({ length: 100 }, (_, index) => 400 + index));
+            const result: unknown = await response.json();
+            if (response.status === 200 && result === true) {
+                outcome = "deleted";
+            } else if (!response.ok && typeof result === "object" && result !== null && "title" in result && typeof result.title === "string") {
+                const code = result.title.split(":", 1)[0];
+                const rejections: Record<string, number> = {
+                    ERROR_INVALID_OLD_PWD: 400, ERROR_INVALID_PWD: 401, ERROR_UNAUTHORIZED_AND_LOCKED: 401,
+                    ERROR_ACCOUNT_LOCKED_1: 401, ERROR_ACCOUNT_LOGIN_DISABLED: 401, ERROR_INVALID_TOKEN: 401,
+                    ERROR_ACCESS_DENIED: 403, ERROR_REQUIRES_2FA: 404, ERROR_ACCOUNT_SECURITY_CONFLICT: 409,
+                    ERROR_USERMANAGER_REQUIRED: 400
+                };
+                if (rejections[code] === response.status) throw new SecureAccountRejectedError(result.title);
+            }
+        } catch (error: unknown) {
+            if (this.getToken() !== token) return "session-changed";
+            if (error instanceof SecureAccountRejectedError) throw error;
+            console.error("Account deletion outcome could not be confirmed:", error);
+        }
+        if (this.getToken() !== token) return "session-changed";
+        if (outcome === "deleted") window.sessionStorage.removeItem(Security.getSessionStorageKey(user));
+        this.clearLocalSession(storedLongLivedToken);
+        return outcome;
     }
 
     public async updatePhotoAsync(inputFile: HTMLInputElement, form: HTMLFormElement): Promise<void> {

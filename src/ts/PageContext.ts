@@ -62,6 +62,7 @@ export class PageContext {
     // current page
     pageType: PageType = "WELCOME";
     secureAccountNotice: "secured" | "uncertain" | null = null;
+    deleteAccountNotice: "deleted" | "uncertain" | null = null;
     // all page registrations
     private readonly pageRegistrations = new Map<PageType, Page>();
     // auto logout settings

@@ -3,6 +3,8 @@ import { PageType } from "../TypeDefinitions";
 import { PasskeyManagementSection } from "../tabs/PasskeyManagementSection";
 import { PasskeyRegistrationSection } from "../tabs/PasskeyRegistrationSection";
 import { SecureAccountSection } from "../tabs/SecureAccountSection";
+import { DeleteAccountSection } from "../tabs/DeleteAccountSection";
+import { DeleteDataSection } from "../tabs/DeleteDataSection";
 import { Controls } from "../utils/Controls";
 
 function renderHeader(parent: HTMLElement, context: PageContext, title: string): HTMLButtonElement {
@@ -39,7 +41,12 @@ export class SecureAccountPage implements Page {
     readonly pageType: PageType = "SECURE_ACCOUNT";
 
     async renderAsync(parent: HTMLElement, context: PageContext): Promise<void> {
-        const back = renderHeader(parent, context, "SECURE_ACCOUNT_TITLE");
-        SecureAccountSection.render(parent, context, busy => { back.disabled = busy; });
+        const back = renderHeader(parent, context, "ACCOUNT_MANAGEMENT_TITLE");
+        const secure = Controls.createElement(parent, "fieldset") as HTMLFieldSetElement;
+        const data = Controls.createElement(parent, "fieldset") as HTMLFieldSetElement;
+        const deletion = Controls.createElement(parent, "fieldset") as HTMLFieldSetElement;
+        SecureAccountSection.render(secure, context, busy => { back.disabled = busy; data.disabled = busy; deletion.disabled = busy; });
+        DeleteDataSection.render(data, context, busy => { back.disabled = busy; secure.disabled = busy; deletion.disabled = busy; });
+        DeleteAccountSection.render(deletion, context, busy => { back.disabled = busy; secure.disabled = busy; data.disabled = busy; });
     }
 }

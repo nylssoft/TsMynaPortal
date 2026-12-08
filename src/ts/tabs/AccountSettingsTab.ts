@@ -107,17 +107,6 @@ export class AccountSettingsTab implements SettingsTab {
             await pageContext.authenticationClient.updateAllowPasswordResetAsync(inputAllowPwdReset.checked);
             await pageContext.renderAsync();
         });
-        // switch allow delete account
-        const divRowAllowDeleteAccount: HTMLDivElement = Controls.createDiv(grid, "row mt-3");
-        const divColAllowDeleteAccount: HTMLDivElement = Controls.createDiv(divRowAllowDeleteAccount, "col");
-        const divSwitchAllowDeleteAccount: HTMLDivElement = Controls.createDiv(divColAllowDeleteAccount, "form-check form-switch");
-        const inputAlloweDeleteAccount: HTMLInputElement = Controls.createInput(divSwitchAllowDeleteAccount, "checkbox", "switch-allow-deleteaccount-id", "form-check-input");
-        inputAlloweDeleteAccount.role = "switch";
-        Controls.createLabel(divSwitchAllowDeleteAccount, "switch-allow-deleteaccount-id", "form-check-label", pageContext.locale.translate("OPTION_ALLOW_DELETE_ACCOUNT"));
-        inputAlloweDeleteAccount.addEventListener("click", async (e: Event) => {
-            Controls.showElemById("button-delete-account-id", inputAlloweDeleteAccount.checked);
-            Controls.showElemById("button-changepwd-id", !inputAlloweDeleteAccount.checked);
-        });
         const securityActions = Controls.createDiv(grid, "d-grid gap-2 mt-3");
         // change password button
         const buttonChangePwd: HTMLButtonElement = Controls.createButton(securityActions, "button", pageContext.locale.translate("BUTTON_CHANGE_PWD"), "btn btn-primary", "button-changepwd-id");
@@ -127,16 +116,12 @@ export class AccountSettingsTab implements SettingsTab {
             pageContext.pageType = "PASSWORD_EDIT";
             await pageContext.renderAsync();
         });
-        // delete account button
-        const buttonDeleteAccount: HTMLButtonElement = Controls.createButton(securityActions, "button", pageContext.locale.translate("BUTTON_DELETE_ACCOUNT"), "btn btn-danger d-none", "button-delete-account-id");
-        buttonDeleteAccount.setAttribute("data-bs-target", "#confirmationdialog-id_deleteaccount");
-        buttonDeleteAccount.setAttribute("data-bs-toggle", "modal");
         const passkeys = Controls.createButton(securityActions, "button", pageContext.locale.translate("PASSKEY_MANAGE"), "btn btn-outline-primary", "button-manage-passkeys-id");
         passkeys.addEventListener("click", async () => {
             pageContext.pageType = "PASSKEY_MANAGEMENT";
             await pageContext.renderAsync();
         });
-        const secureAccount = Controls.createButton(securityActions, "button", pageContext.locale.translate("SECURE_ACCOUNT_TITLE"), "btn btn-outline-danger", "button-secure-account-id");
+        const secureAccount = Controls.createButton(securityActions, "button", pageContext.locale.translate("ACCOUNT_MANAGEMENT_TITLE"), "btn btn-outline-danger", "button-secure-account-id");
         secureAccount.addEventListener("click", async () => {
             pageContext.pageType = "SECURE_ACCOUNT";
             await pageContext.renderAsync();
@@ -149,17 +134,6 @@ export class AccountSettingsTab implements SettingsTab {
             pageContext.locale.translate("BUTTON_YES"),
             pageContext.locale.translate("BUTTON_NO"));
         document.getElementById("confirmationyesbutton-id")!.addEventListener("click", async (e: Event) => await this.onDisable2FA(e, pageContext));
-        // render delete account confirmation dialog
-        Controls.createConfirmationDialog(
-            parent,
-            pageContext.locale.translate("BUTTON_DELETE_ACCOUNT"),
-            `${pageContext.locale.translate("INFO_DELETE_DATA")} ${pageContext.locale.translate("INFO_REALLY_DELETE_ACCOUNT")}`,
-            pageContext.locale.translate("BUTTON_YES"),
-            pageContext.locale.translate("BUTTON_NO"), "_deleteaccount");
-        document.getElementById("confirmationyesbutton-id_deleteaccount")!.addEventListener("click", async (e: Event) => {
-            e.preventDefault();
-            await this.onDeleteAccount(e, pageContext);
-        });
     }
 
     private renderProfilPhoto(pageContext: PageContext, parent: HTMLElement, grid: HTMLElement, userDetails: UserInfoResult) {
@@ -259,12 +233,4 @@ export class AccountSettingsTab implements SettingsTab {
         await pageContext.renderAsync();
     }
 
-    private async onDeleteAccount(e: Event, pageContext: PageContext): Promise<void> {
-        e.preventDefault();
-        await pageContext.authenticationClient.deleteAccountAsync();
-        pageContext.pageType = "LOGIN_USERNAME_PASSWORD";
-        await pageContext.renderAsync();
-        const alertDiv: HTMLDivElement = document.getElementById("alertdiv-id") as HTMLDivElement;
-        Controls.createAlert(alertDiv, pageContext.locale.translate("INFO_ACCOUNT_DELETED"), "alert-success");
-    }
 }
