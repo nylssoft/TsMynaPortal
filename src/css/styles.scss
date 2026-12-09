@@ -5,3 +5,23 @@
   min-width: 0;
   white-space: pre-wrap;
 }
+
+#carousel-id {
+  .carousel-caption {
+    color: #fff;
+    background-color: rgba(0, 0, 0, 0.75);
+  }
+
+  .carousel-control-prev-icon,
+  .carousel-control-next-icon {
+    filter: none;
+    background-color: rgba(0, 0, 0, 0.75);
+    border-radius: 0.25rem;
+  }
+
+  .carousel-indicators button {
+    color: #fff;
+    background-color: #fff;
+    box-shadow: 0 0 2px #000;
+  }
+}
