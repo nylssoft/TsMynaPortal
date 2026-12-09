@@ -27,7 +27,7 @@ function selectLanguage(language: ManualLanguage): void {
 
 try {
     selectLanguage(getContentLanguage(getPortalLanguage()));
-    if (window.localStorage.getItem("theme") === "dark") {
+    if (window.sessionStorage.getItem("portal-display-theme") === "dark") {
         document.documentElement.dataset.bsTheme = "dark";
     }
 } catch (error) {
@@ -42,7 +42,7 @@ window.addEventListener("storage", event => {
     if (event.key === "locale" || event.key === null) {
         selectLanguage(getContentLanguage(event.newValue || window.navigator.language.split("-")[0]));
     }
-    if (event.key === "theme" || event.key === null) {
+    if (event.storageArea === window.sessionStorage && (event.key === "portal-display-theme" || event.key === null)) {
         document.documentElement.dataset.bsTheme = event.newValue && event.newValue !== "light" ? "dark" : "light";
     }
 });

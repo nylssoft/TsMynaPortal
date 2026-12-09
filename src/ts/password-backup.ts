@@ -1,5 +1,6 @@
 import { PasswordBackupReader, type PasswordBackupItem } from "./services/PasswordBackupReader";
 import { Controls } from "./utils/Controls";
+import { getPortalLanguage } from "./utils/LanguagePreference";
 
 const english = {
     title: "Open password backup",
@@ -32,7 +33,16 @@ const german: typeof english = {
     failed: "Die Sicherung konnte nicht geöffnet werden."
 };
 
-const language = navigator.language.toLowerCase().split("-")[0] === "de" ? "de" : "en";
+let preferredLanguage = navigator.language;
+try {
+    preferredLanguage = getPortalLanguage();
+    if (window.sessionStorage.getItem("portal-display-theme") === "dark") {
+        document.documentElement.dataset.bsTheme = "dark";
+    }
+} catch (error) {
+    console.warn("Unable to read portal display preferences:", error);
+}
+const language = preferredLanguage.toLowerCase().split("-")[0] === "de" ? "de" : "en";
 const text = language === "de" ? german : english;
 document.documentElement.lang = language;
 document.title = text.title;

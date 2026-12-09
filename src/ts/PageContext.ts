@@ -12,6 +12,8 @@ import { DocumentItem } from "./models/DocumentItem";
 import { Appointment } from "./models/Appointment";
 import { Settings } from "./models/Settings";
 import { FetchHelper } from "./utils/FetchHelper";
+import { UserPreferences } from "./utils/UserPreferences";
+import { getBrowserLanguage } from "./utils/LanguagePreference";
 
 /**
  * Interface for a page that can be rendered in the application.
@@ -35,22 +37,24 @@ export interface Page {
  * Context for the current page, containing information about the locale, authentication client, and page type.
  */
 export class PageContext {
+    readonly preferences = new UserPreferences();
+    private preferenceUserId: number | null | undefined;
     // translation
-    readonly locale: Locale = new Locale();
+    readonly locale: Locale = new Locale(this.preferences);
     // theme
-    readonly theme: Theme = new Theme();
+    readonly theme: Theme = new Theme(this.preferences);
     // authentication
     readonly authenticationClient: AuthenticationClient = new AuthenticationClient();
     // models
-    readonly desktop: Desktop = new Desktop();
+    readonly desktop: Desktop = new Desktop(this.preferences);
     readonly contact: Contact = new Contact();
-    readonly note: Note = new Note();
+    readonly note: Note = new Note(this.preferences);
     readonly passwordItem: PasswordItem = new PasswordItem();
     readonly diary: Diary = new Diary();
     readonly documentItem: DocumentItem = new DocumentItem();
     readonly appointment: Appointment = new Appointment();
     readonly vote: Appointment = new Appointment();
-    readonly settings: Settings = new Settings();
+    readonly settings: Settings = new Settings(this.preferences);
     administrationTab: "REGISTRATIONS" | "USERS" = "REGISTRATIONS";
     managedUserId: number | null = null;
     // flag whether a page with a back button has changed data
@@ -84,6 +88,7 @@ export class PageContext {
      * It also renders the navigation bar if available.
      */
     async renderAsync(): Promise<void> {
+        await this.syncPreferencesAsync();
         this.updateActivity();
         Controls.showElemById("loading-progress-id", true);
         const page: Page | undefined = this.pageRegistrations.get(this.pageType);
@@ -94,12 +99,27 @@ export class PageContext {
             if (!page.hideNavBar) {
                 await navBar.renderAsync(main, this);
             }
+
             const content: HTMLDivElement = Controls.createDiv(main, "container");
             await page.renderAsync(content, this);
             await this.logoutIfInactiveAsync(content);
             Controls.createDiv(main, "mt-4");
         }
         Controls.showElemById("loading-progress-id", false);
+    }
+
+    async syncPreferencesAsync(): Promise<void> {
+        const userId = this.authenticationClient.isLoggedIn()
+            ? (await this.authenticationClient.getUserInfoAsync()).id
+            : null;
+        if (this.preferenceUserId === userId) return;
+        this.preferences.setUser(userId);
+        this.theme.reset();
+        this.desktop.reset();
+        this.settings.reset();
+        this.note.resetPreferences();
+        await this.locale.setLanguageAsync(this.preferences.get("locale") || getBrowserLanguage());
+        this.preferenceUserId = userId;
     }
 
     updateActivity(): void {

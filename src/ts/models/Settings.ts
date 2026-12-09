@@ -1,6 +1,9 @@
 import { SettingsTabType } from "../TypeDefinitions";
+import { UserPreferences } from "../utils/UserPreferences";
 
 export class Settings {
+    constructor(private readonly preferences: UserPreferences) {}
+
     // flag whether PIN setting has changed
     pinChanged: boolean = false;
     // flag whether password has changed
@@ -14,7 +17,7 @@ export class Settings {
 
     getDesktopApplications(): string[] | null {
         if (this.desktopApplications == null) {
-            const apps: string | null = window.localStorage.getItem("desktop-applications");
+            const apps: string | null = this.preferences.get("desktop-applications");
             if (apps != null) {
                 this.desktopApplications = JSON.parse(apps) as string[];
             }
@@ -24,12 +27,12 @@ export class Settings {
 
     setDesktopApplications(applications: string[]) {
         this.desktopApplications = applications;
-        window.localStorage.setItem("desktop-applications", JSON.stringify(applications));
+        this.preferences.set("desktop-applications", JSON.stringify(applications));
     }
 
     getLastUsedTabType() {
         if (this.tabType == null) {
-            const currentTabType: string | null = window.localStorage.getItem("settings-tab");
+            const currentTabType: string | null = this.preferences.get("settings-tab");
             if (this.isValidTabType(currentTabType)) {
                 this.tabType = currentTabType;
             } else {
@@ -41,7 +44,12 @@ export class Settings {
 
     setLastUsedTabType(tabType: SettingsTabType) {
         this.tabType = tabType;
-        window.localStorage.setItem("settings-tab", tabType);
+        this.preferences.set("settings-tab", tabType);
+    }
+
+    reset(): void {
+        this.tabType = null;
+        this.desktopApplications = null;
     }
 
     isValidTabType(tabType: string | null): tabType is SettingsTabType {

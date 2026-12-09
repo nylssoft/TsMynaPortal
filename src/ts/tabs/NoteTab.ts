@@ -46,13 +46,13 @@ export class NoteTab implements DesktopTab {
                 listGroup.id = "list-group-id";
                 sortBy.addEventListener("click", () => {
                     pageContext.note.sortBy = pageContext.note.sortBy === "name" ? "modified" : "name";
-                    localStorage.setItem("notes-sort-by", pageContext.note.sortBy);
+                    pageContext.preferences.set("notes-sort-by", pageContext.note.sortBy);
                     updateSortButtons();
                     this.filterNoteItemList(pageContext, pageContext.note.filter, notes);
                 });
                 sortOrder.addEventListener("click", () => {
                     pageContext.note.sortOrder = pageContext.note.sortOrder === "ascending" ? "descending" : "ascending";
-                    localStorage.setItem("notes-sort-order", pageContext.note.sortOrder);
+                    pageContext.preferences.set("notes-sort-order", pageContext.note.sortOrder);
                     updateSortButtons();
                     this.filterNoteItemList(pageContext, pageContext.note.filter, notes);
                 });

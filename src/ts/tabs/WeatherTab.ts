@@ -54,6 +54,7 @@ export class WeatherTab implements DesktopTab {
             status.textContent = locale.translate("WEATHER_LOADING");
             try {
                 const result = await WeatherService.getAsync(token, query, locale.getLanguage());
+                if (pageContext.authenticationClient.getToken() !== token) return;
                 if (result.kind === "candidates") {
                     Controls.createParagraph(results, "", locale.translate("WEATHER_CHOOSE"));
                     const list = Controls.createDiv(results, "list-group");
@@ -66,7 +67,7 @@ export class WeatherTab implements DesktopTab {
                     input.value = result.weather.location.name;
                     Controls.showElem(form, false);
                     try {
-                        window.localStorage.setItem("weather-location-id", String(result.weather.location.id));
+                        pageContext.preferences.set("weather-location-id", String(result.weather.location.id));
                     } catch {
                         Controls.createAlert(alertDiv, locale.translate("ERROR_WEATHER_STORAGE"));
                     }
@@ -86,13 +87,13 @@ export class WeatherTab implements DesktopTab {
         input.addEventListener("input", () => input.setCustomValidity(""));
         let savedLocationId: number | null = null;
         try {
-            const saved = window.localStorage.getItem("weather-location-id");
+            const saved = pageContext.preferences.get("weather-location-id");
             if (saved !== null) {
                 const id = Number(saved);
                 if (Number.isSafeInteger(id) && id > 0) {
                     savedLocationId = id;
                 } else {
-                    window.localStorage.removeItem("weather-location-id");
+                    pageContext.preferences.remove("weather-location-id");
                     Controls.createAlert(alertDiv, locale.translate("ERROR_WEATHER_STORAGE"));
                 }
             }
