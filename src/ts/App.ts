@@ -90,7 +90,6 @@ export class App {
         pageContext.registerPage(new FolderAccessPage());
         pageContext.registerPage(new MarkdownEditPage());
         pageContext.registerPage(new ManagedUserDetailPage());
-        await pageContext.locale.setLanguageAsync();
         const params: URLSearchParams = new URLSearchParams(window.location.search);
         if (params.has("vid")) {
             pageContext.vote.vid = params.get("vid");
@@ -99,6 +98,8 @@ export class App {
             pageContext.pageType = "VIEW_MARKDOWN";
             pageContext.markdownPages = [params.get("page")!];
         } else if (params.has("tab")) {
+            await pageContext.authenticationClient.loginWithLongLivedTokenAsync();
+            await pageContext.syncPreferencesAsync();
             const tabType: string | null = params.get("tab");
             if (pageContext.desktop.isValidTabType(tabType)) {
                 pageContext.desktop.setLastUsedTabType(tabType);

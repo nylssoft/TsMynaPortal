@@ -1,14 +1,16 @@
-import { getContentLanguage, getPortalLanguage } from "./LanguagePreference";
+import { getBrowserLanguage, getContentLanguage } from "./LanguagePreference";
 import { HttpResponseError } from "./HttpResponseError";
+import { UserPreferences } from "./UserPreferences";
 
 /**
  * Provides methods for managing locale and translations.
  */
 export class Locale {
+    constructor(private readonly preferences: UserPreferences) {}
 
     private translationMap: Map<string, string> = new Map<string, string>();
 
-    private language: string = getPortalLanguage();
+    private language: string = getBrowserLanguage();
 
     private german = {
         "APP_NAME": "stockfleth.eu",
@@ -739,8 +741,9 @@ export class Locale {
     async setLanguageAsync(language?: string): Promise<void> {
         if (language) {
             this.language = language;
-            window.localStorage.setItem("locale", language);
+            this.preferences.set("locale", language);
         }
+        window.sessionStorage.setItem("portal-display-locale", this.language);
         const resp1: Response = await fetch(`/api/pwdman/locale/url/${this.getLanguage()}`);
         const url: any = await resp1.json();
         const resp2: Response = await fetch(url);

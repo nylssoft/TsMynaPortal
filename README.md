@@ -10,7 +10,7 @@ The welcome page is available in English and German. Returning users can **Sign 
 
 ### User manual and installation
 
-The [online user manual](https://www.stockfleth.eu/desktop/manual.html) provides English and German instructions for installing and using the portal; its source is in [`src/manual.html`](src/manual.html). In the deployed application, open **User manual** from the welcome page or navigation menu. The manual uses the portal's saved language and theme. It is publicly accessible and does not require the API, but it is not cached for offline use.
+The [online user manual](https://www.stockfleth.eu/desktop/manual.html) provides English and German instructions for installing and using the portal; its source is in [`src/manual.html`](src/manual.html). In the deployed application, open **User manual** from the welcome page or navigation menu. The manual uses the current tab's portal language and theme. It is publicly accessible and does not require the API, but it is not cached for offline use.
 
 On supported browsers, use the browser's install or add-to-home-screen command. On iOS, use Safari's Share menu and **Add to Home Screen**. The installed portal requires an internet connection to sign in and access account data. After an initial online visit, an offline page is shown if the portal cannot be reached. The service worker caches only that offline page, not account data, API responses, passwords, or documents. The standalone password-backup reader can read a backup without the API once its page and assets have loaded, but is not guaranteed to start offline.
 
@@ -28,6 +28,8 @@ When an app update is ready, save your work before choosing **Reload**. You can 
 | **Weather** | Search for a city to see current conditions, an hourly forecast for the next 24 hours, or a seven-day forecast. |
 
 Use **Settings > View settings** to choose a language, a light or dark theme, and which desktop apps are visible. **Account information** shows the previous sign-in and storage usage against the account quota. **Account settings** includes profile and sign-in options such as staying signed in, PIN, and two-factor authentication.
+
+Language, theme, visible apps, selected desktop and settings tabs, notes sorting, and weather location are saved in this browser separately for each signed-in account. Settings previously saved without an account are not imported, because their owner cannot be determined.
 
 Under **Account settings > Manage passkeys**, signed-in users can register a passkey by expanding **Register a passkey**, confirming their account password and following their device's instructions. A label is optional. Expand **Your passkeys** to load the list and rename or remove passkeys; removal requires the account password. Close and reopen the list to reload it. Removal prevents future sign-in with that credential but does not remove its authenticator copy, revoke existing sessions or cancel a separate registration already in progress. The last passkey can be removed; password sign-in and any configured second factor remain available.
 

@@ -1,5 +1,9 @@
 export function getPortalLanguage(): string {
-    return window.localStorage.getItem("locale") || window.navigator.language.split("-")[0];
+    return window.sessionStorage.getItem("portal-display-locale") || getBrowserLanguage();
+}
+
+export function getBrowserLanguage(): string {
+    return window.navigator.language.split("-")[0];
 }
 
 export function getContentLanguage(language: string): "de" | "en" {

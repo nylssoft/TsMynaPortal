@@ -1,16 +1,20 @@
+import { UserPreferences } from "./UserPreferences";
+
 export class Theme {
 
-    private theme: string;
+    private theme: string = "light";
 
-    constructor() {
-        this.theme = window.localStorage.getItem("theme") || "light";
-        this.set(this.theme);
-    }
+    constructor(private readonly preferences: UserPreferences) {}
 
     set(theme: string) {
         this.theme = theme == "light" ? theme : "dark";
-        window.localStorage.setItem("theme", this.theme);
+        this.preferences.set("theme", this.theme);
+        window.sessionStorage.setItem("portal-display-theme", this.theme);
         document.documentElement.setAttribute("data-bs-theme", this.theme);
+    }
+
+    reset(): void {
+        this.set(this.preferences.get("theme") || "light");
     }
 
     toggle() {

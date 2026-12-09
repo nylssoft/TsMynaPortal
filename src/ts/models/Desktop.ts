@@ -1,12 +1,15 @@
 import { DesktopTabType } from "../TypeDefinitions";
+import { UserPreferences } from "../utils/UserPreferences";
 
 export class Desktop {
+    constructor(private readonly preferences: UserPreferences) {}
+
     // selected tab type in desktop page
     tabType: DesktopTabType | null = null;
 
     getLastUsedTabType() {
         if (this.tabType == null) {
-            const currentTabType: string | null = window.localStorage.getItem("desktop-tab");
+            const currentTabType: string | null = this.preferences.get("desktop-tab");
             if (this.isValidTabType(currentTabType)) {
                 this.tabType = currentTabType;
             } else {
@@ -18,7 +21,11 @@ export class Desktop {
 
     setLastUsedTabType(tabType: DesktopTabType) {
         this.tabType = tabType;
-        window.localStorage.setItem("desktop-tab", tabType);
+        this.preferences.set("desktop-tab", tabType);
+    }
+
+    reset(): void {
+        this.tabType = null;
     }
 
     isValidTabType(tabType: string | null): tabType is DesktopTabType {

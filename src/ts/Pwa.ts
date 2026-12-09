@@ -1,4 +1,5 @@
 import { Controls } from "./utils/Controls";
+import { getPortalLanguage } from "./utils/LanguagePreference";
 
 declare const __PWA_ENABLED__: boolean;
 
@@ -8,7 +9,7 @@ export class Pwa {
         let notice: HTMLDivElement | null = null;
         let updateRequested = false;
         const text = (english: string, german: string): string =>
-            (localStorage.getItem("locale") || navigator.language).toLowerCase().startsWith("de") ? german : english;
+            getPortalLanguage().toLowerCase().startsWith("de") ? german : english;
         const showError = (error: unknown): void => {
             console.error("Service worker error:", error);
             if (notice) return;

@@ -32,7 +32,6 @@ export class AuthenticationClient {
         this.authResult = item != null ? JSON.parse(item) : null;
         const ll: string | null = window.localStorage.getItem("pwdman-lltoken");
         this.lltoken = ll != null ? ll : null;
-        const lang: string | null = window.localStorage.getItem("locale");
         const ci: string | null = window.localStorage.getItem("clientinfo");
         if (ci == null) {
             this.clientInfo = { uuid: window.crypto.randomUUID(), name: window.navigator.userAgent };
