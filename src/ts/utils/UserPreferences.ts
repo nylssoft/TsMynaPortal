@@ -8,14 +8,18 @@ export class UserPreferences {
     }
 
     get(key: string): string | null {
-        return this.userId === null
-            ? this.guestValues.get(key) ?? null
-            : window.localStorage.getItem(`${key}-${this.userId}`);
+        if (this.userId !== null) return window.localStorage.getItem(`${key}-${this.userId}`);
+        if (key === "locale" || key === "theme") return window.sessionStorage.getItem(`guest-${key}`);
+        return this.guestValues.get(key) ?? null;
     }
 
     set(key: string, value: string): void {
         if (this.userId === null) {
-            this.guestValues.set(key, value);
+            if (key === "locale" || key === "theme") {
+                window.sessionStorage.setItem(`guest-${key}`, value);
+            } else {
+                this.guestValues.set(key, value);
+            }
         } else {
             window.localStorage.setItem(`${key}-${this.userId}`, value);
         }
@@ -23,7 +27,11 @@ export class UserPreferences {
 
     remove(key: string): void {
         if (this.userId === null) {
-            this.guestValues.delete(key);
+            if (key === "locale" || key === "theme") {
+                window.sessionStorage.removeItem(`guest-${key}`);
+            } else {
+                this.guestValues.delete(key);
+            }
         } else {
             window.localStorage.removeItem(`${key}-${this.userId}`);
         }

@@ -11,10 +11,10 @@ class Storage {
     clear() { this.values.clear(); }
 }
 
-let server, PageContext, getPortalLanguage, Controls, NoteTab, NoteService, WeatherTab, WeatherService;
+let server, PageContext, getPortalLanguage, Controls, NoteTab, NoteService, WeatherTab, WeatherService, AboutPage;
 
 before(async () => {
-    server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: { server: createHttpServer() } }, appType: "custom", optimizeDeps: { noDiscovery: true } });
+    server = await createServer({ configFile: false, define: { __APP_VERSION__: JSON.stringify("test") }, server: { middlewareMode: true, hmr: { server: createHttpServer() } }, appType: "custom", optimizeDeps: { noDiscovery: true } });
     ({ PageContext } = await server.ssrLoadModule("/src/ts/PageContext.ts"));
     ({ getPortalLanguage } = await server.ssrLoadModule("/src/ts/utils/LanguagePreference.ts"));
     ({ Controls } = await server.ssrLoadModule("/src/ts/utils/Controls.ts"));
@@ -22,6 +22,7 @@ before(async () => {
     ({ NoteService } = await server.ssrLoadModule("/src/ts/services/NoteService.ts"));
     ({ WeatherTab } = await server.ssrLoadModule("/src/ts/tabs/WeatherTab.ts"));
     ({ WeatherService } = await server.ssrLoadModule("/src/ts/services/WeatherService.ts"));
+    ({ AboutPage } = await server.ssrLoadModule("/src/ts/pages/AboutPage.ts"));
 });
 
 after(async () => { await server.close(); });
@@ -109,8 +110,8 @@ test("preferences follow the authenticated user across switches and reloads", as
 
     userId = null;
     await context.syncPreferencesAsync();
-    assert.equal(context.locale.getLanguage(), "en");
-    assert.equal(getPortalLanguage(), "en");
+    assert.equal(context.locale.getLanguage(), "de");
+    assert.equal(getPortalLanguage(), "de");
     assert.equal(context.desktop.getLastUsedTabType(), "BIRTHDAYS");
     assert.equal(context.settings.getDesktopApplications(), null);
     assert.equal(context.note.sortBy, "name");
@@ -148,8 +149,43 @@ test("theme follows the signed-in user and remains temporary for guests", async 
     assert.equal(reloaded.theme.isLight(), false);
     userId = null;
     await context.syncPreferencesAsync();
-    assert.equal(context.theme.isLight(), true);
-    assert.equal(window.sessionStorage.getItem("portal-display-theme"), "light");
+    assert.equal(context.theme.isLight(), false);
+    assert.equal(window.sessionStorage.getItem("portal-display-theme"), "dark");
+});
+
+test("guest language and theme survive navigation and reload without affecting accounts", async () => {
+    let userId = null;
+    const context = contextForUser(() => userId);
+    await context.syncPreferencesAsync();
+    await context.locale.setLanguageAsync("de");
+    context.theme.set("dark");
+    assert.equal(window.localStorage.getItem("locale"), null);
+    assert.equal(window.localStorage.getItem("theme"), null);
+
+    const returned = contextForUser(() => userId);
+    await returned.syncPreferencesAsync();
+    assert.equal(returned.locale.getLanguage(), "de");
+    assert.equal(returned.theme.isLight(), false);
+    assert.equal(getPortalLanguage(), "de");
+    assert.equal(window.sessionStorage.getItem("portal-display-theme"), "dark");
+
+    userId = 1;
+    const account = contextForUser(() => userId);
+    await account.syncPreferencesAsync();
+    assert.equal(account.locale.getLanguage(), "en");
+    assert.equal(account.theme.isLight(), true);
+    await account.locale.setLanguageAsync("en");
+    account.theme.set("light");
+    userId = null;
+    await account.syncPreferencesAsync();
+    assert.equal(account.locale.getLanguage(), "de");
+    assert.equal(account.theme.isLight(), false);
+
+    window.sessionStorage.clear();
+    const newSession = contextForUser(() => null);
+    await newSession.syncPreferencesAsync();
+    assert.equal(newSession.locale.getLanguage(), "en");
+    assert.equal(newSession.theme.isLight(), true);
 });
 
 test("manual uses the current tab theme rather than an unscoped theme", async () => {
@@ -166,6 +202,82 @@ test("manual uses the current tab theme rather than an unscoped theme", async ()
     assert.notEqual(document.documentElement.dataset.bsTheme, "dark");
     listeners.get("storage")({ key: "portal-display-theme", newValue: "dark", storageArea: window.sessionStorage });
     assert.equal(document.documentElement.dataset.bsTheme, "dark");
+});
+
+test("password backup uses portal display preferences and standalone defaults", async () => {
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: window.navigator });
+    const setup = () => {
+        const nodes = new Map();
+        const title = { dataset: { label: "title" } };
+        const element = () => ({ addEventListener() {} });
+        document.documentElement = { dataset: {} };
+        document.querySelectorAll = () => [title];
+        document.querySelector = selector => {
+            if (!nodes.has(selector)) nodes.set(selector, element());
+            return nodes.get(selector);
+        };
+        document.addEventListener = () => {};
+        window.addEventListener = () => {};
+        window.isSecureContext = false;
+        return { title, nodes };
+    };
+
+    window.sessionStorage.setItem("portal-display-locale", "de");
+    window.sessionStorage.setItem("portal-display-theme", "dark");
+    let { title, nodes } = setup();
+    await server.ssrLoadModule("/src/ts/password-backup.ts?portal");
+    assert.equal(document.documentElement.lang, "de");
+    assert.equal(document.documentElement.dataset.bsTheme, "dark");
+    assert.equal(title.textContent, "Passwortsicherung öffnen");
+    assert.equal(nodes.get("#backup-error").hidden, false);
+
+    window.sessionStorage.clear();
+    ({ title } = setup());
+    await server.ssrLoadModule("/src/ts/password-backup.ts?standalone");
+    assert.equal(document.documentElement.lang, "en");
+    assert.notEqual(document.documentElement.dataset.bsTheme, "dark");
+    assert.equal(title.textContent, "Open password backup");
+
+    ({ title } = setup());
+    window.sessionStorage.getItem = () => { throw new Error("storage unavailable"); };
+    const originalWarn = console.warn;
+    let warning;
+    console.warn = (...args) => { warning = args; };
+    try {
+        await server.ssrLoadModule("/src/ts/password-backup.ts?blocked");
+        assert.equal(document.documentElement.lang, "en");
+        assert.equal(title.textContent, "Open password backup");
+        assert.match(warning[0], /display preferences/);
+    } finally {
+        console.warn = originalWarn;
+    }
+});
+
+test("about page inherits the selected theme and follows theme changes", async () => {
+    class Element {
+        attributes = {};
+        children = [];
+        style = {};
+        classList = { add() {} };
+        appendChild(child) { child.parent = this; this.children.push(child); return child; }
+        setAttribute(name, value) { this.attributes[name] = value; }
+        addEventListener() {}
+        theme() { return this.attributes["data-bs-theme"] ?? this.parent?.theme(); }
+    }
+    const root = new Element();
+    document.documentElement = root;
+    document.createElement = () => new Element();
+    window.fetch = async () => new Response(JSON.stringify({ version: "1.0" }));
+    const context = contextForUser(() => null);
+    await context.syncPreferencesAsync();
+    context.theme.set("dark");
+    const parent = new Element();
+    root.appendChild(parent);
+    await new AboutPage().renderAsync(parent, context);
+    const card = parent.children[0];
+    assert.equal(card.theme(), "dark");
+    context.theme.set("light");
+    assert.equal(card.theme(), "light");
 });
 
 test("note sort controls save and restore each account's choices", async () => {
