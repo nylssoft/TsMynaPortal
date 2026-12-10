@@ -355,6 +355,22 @@ export class AuthenticationClient {
         this.userInfo = null;
     }
 
+    public async getAuditAsync(max: number, before?: string): Promise<AuditResult[]> {
+        const token = this.getToken();
+        if (!token || !this.isLoggedIn()) throw new Error("ERROR_INVALID_PARAMETERS");
+        const params = new URLSearchParams({ max: String(max) });
+        if (before) params.set("before", before);
+        const response = await FetchHelper.fetchAsync(`/api/pwdman/user/audit?${params}`, { headers: { token } });
+        const result: unknown = await response.json();
+        if (!Array.isArray(result) || !result.every((item: unknown) =>
+            typeof item === "object" && item !== null &&
+            "action" in item && typeof item.action === "string" && item.action.length > 0 &&
+            "performedUtc" in item && typeof item.performedUtc === "string" && !Number.isNaN(Date.parse(item.performedUtc)))) {
+            throw new Error("ERROR_AUDIT_RESPONSE");
+        }
+        return result;
+    }
+
     /**
      * Retrieves the last login date asynchronously.
      * 
