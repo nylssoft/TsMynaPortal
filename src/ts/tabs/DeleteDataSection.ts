@@ -11,7 +11,6 @@ export class DeleteDataSection {
         section.style.maxWidth = "600px";
         Controls.createHeading(section, 5, "h5", locale.translate("DELETE_DATA_TITLE"));
         Controls.createParagraph(section, "", locale.translate("DELETE_DATA_WARNING"));
-        Controls.createParagraph(section, "", locale.translate("DELETE_DATA_SCOPE"));
         const fields: HTMLFieldSetElement[] = [];
         for (const category of categories) {
             const field = Controls.createElement(section, "fieldset") as HTMLFieldSetElement;
