@@ -865,6 +865,7 @@ export class Locale {
      */
     translateError(error: Error | unknown): string {
         if (error instanceof HttpResponseError) {
+            if (error.message !== `HTTP_ERROR_${error.status}`) return this.translate(error.message);
             return error.status === 429 ? this.translate("ERROR_RATE_LIMITED") :
                 this.translateWithArgs("ERROR_HTTP_STATUS_1", [String(error.status)]);
         }
