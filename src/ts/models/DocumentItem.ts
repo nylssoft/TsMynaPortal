@@ -10,6 +10,7 @@ export class DocumentItem {
     changed: boolean = false;
     // edit item
     edit: DocumentItemResult | null = null;
+    markdownNew: boolean = false;
     // all document items (contains path to the root and all container children)
     all: DocumentItemResult[] = [];
     // doc items for the current container

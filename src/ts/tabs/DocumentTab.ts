@@ -21,11 +21,22 @@ export class DocumentTab implements DesktopTab {
             let volume: DocumentItemResult | undefined = DocumentService.getVolume(pageContext.documentItem.all);
             if (volume == undefined) {
                 volume = await DocumentService.createVolumeAsync(token, pageContext.locale.translate("TEXT_DOCUMENTS"));
+                pageContext.documentItem.all.push(volume);
             }
             pageContext.documentItem.containerId = pageContext.documentItem.containerId || volume.id;
             const path: DocumentItemResult[] = DocumentService.getPath(pageContext.documentItem.containerId, pageContext.documentItem.all);
             const children: DocumentItemResult[] = DocumentService.getChildren(pageContext.documentItem.containerId, pageContext.documentItem.all);
             const heading: HTMLHeadingElement = Controls.createHeading(parent, 4, "mt-3 mb-3", pageContext.locale.translate(this.titleKey));
+            const toolbar = Controls.createDiv(parent, "d-flex flex-wrap gap-2 mb-3", undefined, "document-actions-id");
+            const actionButton = (icon: string, key: string, id?: string, hidden = false): HTMLButtonElement => {
+                const button = Controls.createButton(toolbar, "button", "", `btn btn-link text-body fs-4 p-0${hidden ? " d-none" : ""}`, id);
+                button.style.minWidth = "44px";
+                button.style.minHeight = "44px";
+                button.title = pageContext.locale.translate(key);
+                button.setAttribute("aria-label", button.title);
+                Controls.createSpan(button, `bi ${icon}`).setAttribute("aria-hidden", "true");
+                return button;
+            };
             this.renderBreadcrump(parent, pageContext, path);
             const currentFolder = DocumentService.getItem(pageContext.documentItem.containerId, pageContext.documentItem.all);
             if (currentFolder && DocumentService.isShared(currentFolder)) {
@@ -33,9 +44,11 @@ export class DocumentTab implements DesktopTab {
             }
             if (children.length > 0) {
                 let selectionEnabled = pageContext.documentItem.selectionEnabled;
-                Controls.createSearch(heading, parent, pageContext.locale.translate("SEARCH"), pageContext.documentItem.filter, (filter: string) => this.filterDocItemList(pageContext, filter, children, selectionEnabled));
-                const selectionToggle = Controls.createButton(heading, "button", "", "btn btn-link text-body fs-4 p-0 ms-4 align-baseline", "action-selection-id");
-                Controls.createSpan(selectionToggle, "bi bi-check2-square").setAttribute("aria-hidden", "true");
+                const { toggle } = Controls.createSearch(heading, parent, pageContext.locale.translate("SEARCH"), pageContext.documentItem.filter, (filter: string) => this.filterDocItemList(pageContext, filter, children, selectionEnabled));
+                heading.removeChild(toggle);
+                const search = actionButton("bi-search", "SEARCH", "action-search-id");
+                search.addEventListener("click", () => toggle.click());
+                const selectionToggle = actionButton("bi-check2-square", "DOCUMENTS_SELECT_ITEMS", "action-selection-id");
                 const updateToggle = (): void => {
                     const label = pageContext.locale.translate(selectionEnabled ? "DOCUMENTS_CANCEL_SELECTION" : "DOCUMENTS_SELECT_ITEMS");
                     selectionToggle.title = label;
@@ -55,48 +68,41 @@ export class DocumentTab implements DesktopTab {
                 listGroup.id = "list-group-id";
                 this.filterDocItemList(pageContext, pageContext.documentItem.filter, children, selectionEnabled);
             }
-            const iAddFile: HTMLElement = Controls.createElement(heading, "i", "ms-4 bi bi-file-plus", undefined, "action-add-file-id");
-            iAddFile.setAttribute("role", "button");
-            iAddFile.addEventListener("click", (e: Event) => this.onAddFile(e));
-            const iAddFolder: HTMLElement = Controls.createElement(heading, "i", "ms-4 bi bi-folder-plus", undefined, "action-add-folder-id");
-            iAddFolder.setAttribute("role", "button");
-            iAddFolder.addEventListener("click", async (e: Event) => await this.onAddFolderAsync(e, pageContext));
-            const iDelete: HTMLElement = Controls.createElement(heading, "i", "ms-4 bi bi-trash d-none", undefined, "action-delete-id");
-            iDelete.setAttribute("role", "button");
-            iDelete.setAttribute("data-bs-target", "#confirmationdialog-id");
-            iDelete.setAttribute("data-bs-toggle", "modal");
-            const iEdit: HTMLElement = Controls.createElement(heading, "i", "ms-4 bi bi-pencil-square d-none", undefined, "action-edit-id");
-            iEdit.setAttribute("role", "button");
-            iEdit.addEventListener("click", async (e: Event) => await this.onEditAsync(e, pageContext));
-            const iMove: HTMLElement = Controls.createElement(heading, "i", "ms-4 bi bi-arrows-move d-none", undefined, "action-move-id");
-            iMove.setAttribute("role", "button");
-            iMove.addEventListener("click", async (e: Event) => await this.onMoveAsync(e, pageContext));
-            const download = Controls.createButton(heading, "button", "", "btn btn-link text-body fs-4 p-0 ms-4 align-baseline d-none", "action-download-id");
-            download.title = pageContext.locale.translate("DOCUMENTS_DOWNLOAD_SELECTED");
-            download.setAttribute("aria-label", download.title);
-            Controls.createSpan(download, "bi bi-download").setAttribute("aria-hidden", "true");
+            const addFile = actionButton("bi-file-plus", "DOCUMENTS_UPLOAD_FILES", "action-add-file-id");
+            addFile.addEventListener("click", (e: Event) => this.onAddFile(e));
+            const addFolder = actionButton("bi-folder-plus", "DOCUMENTS_NEW_FOLDER", "action-add-folder-id");
+            addFolder.addEventListener("click", async (e: Event) => await this.onAddFolderAsync(e, pageContext));
+            const newMarkdown = actionButton("bi-markdown", "DOCUMENTS_NEW_MARKDOWN", "action-new-markdown-id");
+            newMarkdown.addEventListener("click", async () => {
+                pageContext.documentItem.edit = null;
+                pageContext.documentItem.markdownNew = true;
+                pageContext.pageType = "MARKDOWN_EDIT";
+                await pageContext.renderAsync();
+            });
+            const deleteButton = actionButton("bi-trash", "DOCUMENTS_DELETE_SELECTED", "action-delete-id", true);
+            deleteButton.setAttribute("data-bs-target", "#confirmationdialog-id");
+            deleteButton.setAttribute("data-bs-toggle", "modal");
+            const edit = actionButton("bi-pencil-square", "BUTTON_RENAME", "action-edit-id", true);
+            edit.addEventListener("click", async (e: Event) => await this.onEditAsync(e, pageContext));
+            const move = actionButton("bi-arrows-move", "BUTTON_MOVE", "action-move-id", true);
+            move.addEventListener("click", async (e: Event) => await this.onMoveAsync(e, pageContext));
+            const download = actionButton("bi-download", "DOCUMENTS_DOWNLOAD_SELECTED", "action-download-id", true);
             download.addEventListener("click", async () => await this.downloadSelectedAsync(pageContext));
             const downloadStatus = Controls.createDiv(parent, "small text-body-secondary", this.downloadMessage, "document-download-status-id");
             downloadStatus.setAttribute("role", "status");
-            if (user.roles.includes("usermanager")) {
-                const createAction = (icon: string, key: string, id: string, page: "FOLDER_ACCESS" | "MARKDOWN_EDIT"): void => {
-                    const button = Controls.createButton(heading, "button", "", "btn btn-link text-body fs-4 p-0 ms-4 align-baseline d-none", id);
-                    button.title = pageContext.locale.translate(key);
-                    button.setAttribute("aria-label", button.title);
-                    Controls.createSpan(button, `bi ${icon}`).setAttribute("aria-hidden", "true");
-                    button.addEventListener("click", async () => {
-                        const selected = this.getSelected(pageContext);
-                        if (selected.length !== 1) return;
-                        pageContext.documentItem.edit = selected[0];
-                        pageContext.pageType = page;
-                        await pageContext.renderAsync();
-                    });
-                };
-                createAction("bi-share", "DOCUMENTS_VISIBILITY", "action-sharing-id", "FOLDER_ACCESS");
-                createAction("bi-file-earmark-code", "DOCUMENTS_EDIT_CONTENT", "action-markdown-id", "MARKDOWN_EDIT");
-            }
-            iEdit.title = pageContext.locale.translate("BUTTON_RENAME");
-            iEdit.setAttribute("aria-label", iEdit.title);
+            const createAction = (icon: string, key: string, id: string, page: "FOLDER_ACCESS" | "MARKDOWN_EDIT"): void => {
+                const button = actionButton(icon, key, id, true);
+                button.addEventListener("click", async () => {
+                    const selected = this.getSelected(pageContext);
+                    if (selected.length !== 1) return;
+                    pageContext.documentItem.edit = selected[0];
+                    pageContext.documentItem.markdownNew = false;
+                    pageContext.pageType = page;
+                    await pageContext.renderAsync();
+                });
+            };
+            if (user.roles.includes("usermanager")) createAction("bi-share", "DOCUMENTS_VISIBILITY", "action-sharing-id", "FOLDER_ACCESS");
+            createAction("bi-file-earmark-code", "DOCUMENTS_EDIT_CONTENT", "action-markdown-id", "MARKDOWN_EDIT");
             this.updateActions(pageContext);
             // render delete confirmation dialog
             Controls.createConfirmationDialog(
@@ -225,6 +231,7 @@ export class DocumentTab implements DesktopTab {
         }
         Controls.showElemById("action-add-file-id", selected.length == 0);
         Controls.showElemById("action-add-folder-id", selected.length == 0);
+        Controls.showElemById("action-new-markdown-id", selected.length == 0);
         Controls.showElemById("action-delete-id", selected.length > 0);
         Controls.showElemById("action-edit-id", selected.length == 1);
         Controls.showElemById("action-move-id", selected.length > 0);
@@ -233,7 +240,7 @@ export class DocumentTab implements DesktopTab {
         if (download) download.disabled = this.downloadBusy;
         Controls.showElemById("action-sharing-id", selected.length === 1 && selected[0].type === "Folder");
         Controls.showElemById("action-markdown-id", selected.length === 1 && selected[0].type === "Document" &&
-            selected[0].name.endsWith(".md") && DocumentService.isShared(selected[0]));
+            selected[0].name.endsWith(".md"));
     }
 
     private getSelected(pageContext: PageContext): DocumentItemResult[] {

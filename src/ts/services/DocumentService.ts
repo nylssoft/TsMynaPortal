@@ -69,12 +69,31 @@ export class DocumentService {
         if (await response.json() !== true) throw new Error("ERROR_DOCUMENT_UPDATE");
     }
 
-    static async updateMarkdownAsync(token: string, id: number, markdown: string): Promise<void> {
-        const response = await FetchHelper.fetchAsync(`/api/document/updatemarkdown/${id}`, {
-            method: "PUT",
-            headers: { token, "Content-Type": "application/json" },
-            body: JSON.stringify(markdown)
-        });
+    static async updateMarkdownAsync(token: string, user: UserInfoResult, item: DocumentItemResult, markdown: string): Promise<void> {
+        let response: Response;
+        if (this.isShared(item)) {
+            response = await FetchHelper.fetchAsync(`/api/document/updatemarkdown/${item.id}`, {
+                method: "PUT",
+                headers: { token, "Content-Type": "application/json" },
+                body: JSON.stringify(markdown)
+            });
+        } else {
+            const encryptionKey = await Security.getEncryptionKeyAsync(user);
+            if (!encryptionKey) throw new Error("ERROR_WRONG_DATA_PROTECTION_KEY");
+            let file: File;
+            try {
+                const cryptoKey = await Security.createCryptoKeyAsync(encryptionKey, user.passwordManagerSalt);
+                file = await Security.encodeFileAsync(cryptoKey, item.name, new TextEncoder().encode(markdown).buffer);
+            } catch (error: unknown) {
+                console.error("Error encoding markdown:", error);
+                throw new Error("ERROR_WRONG_DATA_PROTECTION_KEY");
+            }
+            const formData = new FormData();
+            formData.append("document-file", file);
+            response = await FetchHelper.fetchAsync(`/api/document/updatemarkdown-encrypted/${item.id}`, {
+                method: "PUT", headers: { token }, body: formData
+            });
+        }
         if (await response.json() !== true) throw new Error("ERROR_DOCUMENT_UPDATE");
     }
 
@@ -99,15 +118,19 @@ export class DocumentService {
         }
     }
 
-    static async uploadFileAsync(token: string, user: UserInfoResult, parent: DocumentItemResult, filename: string, fileData: ArrayBuffer): Promise<void> {
+    static async uploadFileAsync(token: string, user: UserInfoResult, parent: DocumentItemResult, filename: string, fileData: ArrayBuffer, createMarkdown = false): Promise<DocumentItemResult> {
         if (this.isShared(parent)) {
             const formData = new FormData();
             formData.append("document-file", new File([fileData], filename, { type: "application/octet-stream" }));
             formData.append("overwrite", "false");
-            const response = await FetchHelper.fetchAsync(`/api/document/upload/${parent.id}`, { method: "POST", headers: { token }, body: formData });
+            if (createMarkdown) {
+                formData.append("markdown-encrypted", "false");
+                formData.append("markdown-access-role", parent.accessRole || "");
+            }
+            const response = await FetchHelper.fetchAsync(`/api/document/${createMarkdown ? "create-markdown" : "upload"}/${parent.id}`, { method: "POST", headers: { token }, body: formData });
             const item: DocumentItemResult | null = await response.json();
-            if (!item || item.type !== "Document" || !Number.isSafeInteger(item.id) || item.id <= 0 || item.parentId !== parent.id) throw new Error("ERROR_DOCUMENT_UPDATE");
-            return;
+            if (!item || item.type !== "Document" || !Number.isSafeInteger(item.id) || item.id <= 0 || item.parentId !== parent.id || (createMarkdown && (item.name !== filename || item.accessRole !== parent.accessRole))) throw new Error("ERROR_DOCUMENT_UPDATE");
+            return item;
         }
         const encryptionKey: string | null = await Security.getEncryptionKeyAsync(user);
         if (encryptionKey == null || encryptionKey.length === 0) {
@@ -119,13 +142,18 @@ export class DocumentService {
             const file: File = await Security.encodeFileAsync(cryptoKey, filename, fileData);
             formData.append("document-file", file);
             formData.append("overwrite", "false");
+            if (createMarkdown) {
+                formData.append("markdown-encrypted", "true");
+                formData.append("markdown-access-role", parent.accessRole || "");
+            }
         } catch (e: Error | unknown) {
             console.error("Error encoding file data:", e);
             throw new Error("ERROR_WRONG_DATA_PROTECTION_KEY");
         }
-        const response = await FetchHelper.fetchAsync(`/api/document/upload/${parent.id}`, { method: "POST", headers: { "token": token }, body: formData });
+        const response = await FetchHelper.fetchAsync(`/api/document/${createMarkdown ? "create-markdown" : "upload"}/${parent.id}`, { method: "POST", headers: { "token": token }, body: formData });
         const item: DocumentItemResult | null = await response.json();
-        if (!item || item.type !== "Document" || !Number.isSafeInteger(item.id) || item.id <= 0 || item.parentId !== parent.id || item.accessRole) throw new Error("ERROR_DOCUMENT_UPDATE");
+        if (!item || item.type !== "Document" || !Number.isSafeInteger(item.id) || item.id <= 0 || item.parentId !== parent.id || item.accessRole || (createMarkdown && item.name !== filename)) throw new Error("ERROR_DOCUMENT_UPDATE");
+        return item;
     }
 
     static getChildren(parentId: number, docItems: DocumentItemResult[]): DocumentItemResult[] {
