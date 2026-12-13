@@ -5,14 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Connection required - stockfleth.eu</title>
+  <link rel="stylesheet" href="./offline.css">
 </head>
 <body>
-  <main>
-    <h1>Connection required</h1>
-    <p>The portal needs a connection to load your account and data. Reconnect and reload this page.</p>
-    <hr>
-    <h1 lang="de">Verbindung erforderlich</h1>
-    <p lang="de">Das Portal benötigt eine Verbindung, um dein Konto und deine Daten zu laden. Stelle die Verbindung wieder her und lade diese Seite neu.</p>
+  <header class="container"><a class="brand" href="./">stockfleth.eu</a></header>
+  <main class="container">
+    <section class="intro">
+      <h1>Connection required</h1>
+      <p>The portal needs a connection to load your account and data. Reconnect and reload this page.</p>
+      <a class="button" href="./">Try again</a>
+    </section>
+    <section class="card">
+      <h2>Open a password backup</h2>
+      <p>Read an exported password backup in your browser without signing in or uploading it.</p>
+      <a href="./password-backup.html">Open password backup</a>
+    </section>
+    <section class="intro" lang="de">
+      <h2>Verbindung erforderlich</h2>
+      <p>Das Portal benötigt eine Verbindung, um dein Konto und deine Daten zu laden. Stelle die Verbindung wieder her und lade diese Seite neu.</p>
+      <a class="button" href="./">Erneut versuchen</a>
+    </section>
+    <section class="card" lang="de">
+      <h2>Passwortsicherung öffnen</h2>
+      <p>Öffne eine exportierte Passwortsicherung im Browser, ohne Anmeldung und ohne sie hochzuladen.</p>
+      <a href="./password-backup.html">Passwortsicherung öffnen</a>
+    </section>
   </main>
 </body>
 </html>
