@@ -95,6 +95,20 @@ test("client stores full session and honors stay-signed-in choice", async () => 
     assert.equal(window.localStorage.getItem("pwdman-lltoken"), "long-token");
 });
 
+test("temporary network failure preserves the long-lived token for retry", async () => {
+    window.localStorage.setItem("pwdman-lltoken", "long-token");
+    const client = new AuthenticationClient();
+    fetchResponse = async () => { throw new TypeError("Failed to fetch"); };
+
+    await assert.rejects(client.loginWithLongLivedTokenAsync(), { name: "TypeError" });
+    assert.equal(window.localStorage.getItem("pwdman-lltoken"), "long-token");
+    assert.equal(client.isLoggedIn(), false);
+
+    fetchResponse = async () => new Response(JSON.stringify(authResult), { headers: { "content-type": "application/json" } });
+    await client.loginWithLongLivedTokenAsync();
+    assert.equal(client.isLoggedIn(), true);
+});
+
 test("cancelled, unsupported, invalid response, and server failures do not store a session", async () => {
     const client = new AuthenticationClient();
     window.isSecureContext = false;

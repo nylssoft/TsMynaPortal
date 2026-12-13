@@ -329,8 +329,13 @@ export class AuthenticationClient {
                 this.setAuthResult();
             }
             catch (error: Error | unknown) {
-                console.error("Login with long-lived token failed:", error);
-                window.localStorage.removeItem("pwdman-lltoken");
+                if (error instanceof Error && error.message === "ERROR_INVALID_TOKEN") {
+                    console.error("Login with long-lived token failed:", error);
+                    this.lltoken = null;
+                    window.localStorage.removeItem("pwdman-lltoken");
+                    return;
+                }
+                throw error;
             }
         }
     }

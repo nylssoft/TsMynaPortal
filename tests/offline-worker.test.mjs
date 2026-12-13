@@ -54,6 +54,7 @@ test("offline portal and reader use their separately cached files", async () => 
     const root = "https://example.test/portal/";
     assert.equal(await w.request("/portal/"), `cached:${root}offline.html`);
     assert.equal(await w.request("/portal/index.html"), `cached:${root}offline.html`);
+    assert.equal(await w.request("/portal/offline.html"), `cached:${root}offline.html`);
     assert.equal(await w.request("/portal/password-backup.html?from=offline"), `cached:${root}password-backup.html`);
     assert.equal(await w.request("/portal/assets/offline.css", "no-cors"), `cached:${root}assets/offline.css`);
     assert.equal(await w.request("/portal/assets/reader.js", "cors"), `cached:${root}assets/reader.js`);
