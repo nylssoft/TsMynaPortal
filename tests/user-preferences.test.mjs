@@ -37,6 +37,7 @@ beforeEach(() => {
     globalThis.fetch = async url => new Response(JSON.stringify(
         String(url).startsWith("/api/pwdman/locale/url/") ? "/translations" : {}
     ));
+    window.fetch = globalThis.fetch;
 });
 
 function contextForUser(getUserId) {

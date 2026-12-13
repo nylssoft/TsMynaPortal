@@ -5,24 +5,27 @@ import { runInNewContext } from "node:vm";
 import { transformWithEsbuild } from "vite";
 
 const sources = await Promise.all([
-    "utils/HttpResponseError.ts", "utils/FetchHelper.ts", "index.ts"
+    "utils/HttpResponseError.ts", "utils/FetchHelper.ts", "index.ts", "utils/Locale.ts"
 ].map(path => readFile(new URL(`../src/ts/${path}`, import.meta.url), "utf8")));
 const stripImports = source => source.replace(/^import .*\r?\n/gm, "").replace(/^export class /gm, "class ");
 const { code } = await transformWithEsbuild([
     stripImports(sources[0]),
     stripImports(sources[1]),
-    'const App = { getInstance: () => ({ runAsync: () => FetchHelper.fetchAsync("/api/pwdman/user?details=true") }) };',
+    stripImports(sources[3]),
+    'const App = { getInstance: () => ({ runAsync: () => loadLocale ? new Locale({ set() {} }).setLanguageAsync("de") : FetchHelper.fetchAsync("/api/pwdman/user?details=true") }) };',
     stripImports(sources[2])
 ].join("\n"), "startup.ts", { loader: "ts", target: "esnext" });
 
-async function start(fetch) {
+async function start(fetch, loadLocale = false) {
     const redirects = [];
     const errors = [];
     await runInNewContext(`(async () => { ${code} })()`, {
-        URL, TypeError,
+        URL, TypeError, loadLocale,
+        getBrowserLanguage: () => "de",
+        getContentLanguage: language => language,
         Pwa: { registerAsync: async () => {} },
-        document: { baseURI: "https://example.test/desktop/" },
-        window: { fetch, location: { replace: url => redirects.push(url) } },
+        document: { baseURI: "https://example.test/desktop/", documentElement: {} },
+        window: { fetch, sessionStorage: { setItem() {} }, location: { replace: url => redirects.push(url) } },
         console: { error: (...args) => errors.push(args) }
     });
     return { redirects, errors };
@@ -58,3 +61,29 @@ for (const status of [400, 401, 403, 404, 500]) {
         })), error => error.status === status && error.message === "API error");
     });
 }
+
+for (const status of [502, 503, 504]) {
+    for (const failingUrl of ["/api/pwdman/locale/url/de", "/translations"]) {
+        test(`locale startup redirects HTTP ${status} at ${failingUrl}`, async () => {
+            const requests = [];
+            const result = await start(async url => {
+                requests.push(url);
+                return url === failingUrl
+                    ? new Response("<html>Bad gateway</html>", { status, headers: { "content-type": "text/html" } })
+                    : new Response(JSON.stringify("/translations"));
+            }, true);
+            assert.deepEqual(result.redirects, ["https://example.test/desktop/offline.html"]);
+            assert.equal(result.errors[0][1].status, status);
+            assert.deepEqual(requests, failingUrl === "/translations"
+                ? ["/api/pwdman/locale/url/de", "/translations"] : ["/api/pwdman/locale/url/de"]);
+        });
+    }
+}
+
+test("locale startup succeeds after the API returns", async () => {
+    const result = await start(async url => new Response(JSON.stringify(
+        url === "/api/pwdman/locale/url/de" ? "/translations" : { HELLO: "Hallo" }
+    )), true);
+    assert.deepEqual(result.redirects, []);
+    assert.deepEqual(result.errors, []);
+});
