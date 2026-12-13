@@ -14,6 +14,8 @@ The [online user manual](https://www.stockfleth.eu/desktop/manual.html) provides
 
 On supported browsers, use the browser's install or add-to-home-screen command. On iOS, use Safari's Share menu and **Add to Home Screen**. The installed portal requires an internet connection to sign in and access account data. After an initial online visit and successful service-worker installation, an offline page is shown if the portal cannot be reached. It uses the current tab's portal language when available, otherwise the browser language, and links to the cached password-backup reader, which can open a previously exported ZIP offline. The service worker caches the offline page and reader application files, not account data, API responses, passwords, or documents. Browser storage can be cleared or evicted, so offline access is not guaranteed.
 
+If startup cannot reach the API or receives HTTP 502, 503, or 504, the portal opens the offline page. Choose **Try again** after the API is available; temporary outages do not clear saved authentication tokens.
+
 When an app update is ready, save your work before choosing **Reload**. You can postpone the update. Browser and installed-app sessions may be separate, so you might need to sign in again.
 
 ## What you can do
