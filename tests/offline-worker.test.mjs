@@ -22,7 +22,8 @@ async function worker() {
     };
     const source = (await readFile(new URL("../src/service-worker.js", import.meta.url), "utf8"))
         .replace("__PWA_BUILD_ID__", "test")
-        .replace("__READER_ASSETS__", JSON.stringify(["assets/reader.js", "assets/reader.css"]));
+        .replace("__READER_ASSETS__", JSON.stringify(["assets/reader.js", "assets/reader.css"]))
+        .replace("__OFFLINE_ASSETS__", JSON.stringify(["assets/offline.js", "assets/offline.css"]));
     runInNewContext(source, {
         URL, Request, caches,
         self: { registration: { scope: "https://example.test/portal/" }, addEventListener: (type, fn) => listeners.set(type, fn) },
@@ -54,9 +55,10 @@ test("offline portal and reader use their separately cached files", async () => 
     assert.equal(await w.request("/portal/"), `cached:${root}offline.html`);
     assert.equal(await w.request("/portal/index.html"), `cached:${root}offline.html`);
     assert.equal(await w.request("/portal/password-backup.html?from=offline"), `cached:${root}password-backup.html`);
-    assert.equal(await w.request("/portal/offline.css", "no-cors"), `cached:${root}offline.css`);
+    assert.equal(await w.request("/portal/assets/offline.css", "no-cors"), `cached:${root}assets/offline.css`);
     assert.equal(await w.request("/portal/assets/reader.js", "cors"), `cached:${root}assets/reader.js`);
     assert.equal(await w.request("/portal/assets/reader.css", "cors"), `cached:${root}assets/reader.css`);
+    assert.equal(await w.request("/portal/assets/offline.js", "cors"), `cached:${root}assets/offline.js`);
     w.network.set(`${root}password-backup.html`, "online reader");
     assert.equal(await w.request("/portal/password-backup.html"), "online reader");
 });
