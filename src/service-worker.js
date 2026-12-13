@@ -2,7 +2,8 @@ const cacheName = 'myna-offline-__PWA_BUILD_ID__';
 const offlineUrl = new URL('offline.html', self.registration.scope).href;
 const readerUrl = new URL('password-backup.html', self.registration.scope).href;
 const readerAssets = __READER_ASSETS__.map(path => new URL(path, self.registration.scope).href);
-const staticAssets = new Set([new URL('offline.css', self.registration.scope).href, ...readerAssets]);
+const offlineAssets = __OFFLINE_ASSETS__.map(path => new URL(path, self.registration.scope).href);
+const staticAssets = new Set([...readerAssets, ...offlineAssets]);
 
 self.addEventListener('install', event => {
     event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(

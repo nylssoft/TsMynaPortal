@@ -204,6 +204,54 @@ test("manual uses the current tab theme rather than an unscoped theme", async ()
     assert.equal(document.documentElement.dataset.bsTheme, "dark");
 });
 
+test("offline page uses the portal language or browser language", async () => {
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: window.navigator });
+    const setup = () => {
+        const english = { dataset: { language: "en" }, hidden: false };
+        const german = { dataset: { language: "de" }, hidden: true };
+        document.querySelectorAll = () => [english, german];
+        return { english, german };
+    };
+
+    window.sessionStorage.setItem("portal-display-locale", "de");
+    let { english, german } = setup();
+    await server.ssrLoadModule("/src/ts/offline.ts?portal");
+    assert.equal(document.documentElement.lang, "de");
+    assert.equal(document.title, "Verbindung erforderlich - stockfleth.eu");
+    assert.equal(english.hidden, true);
+    assert.equal(german.hidden, false);
+
+    window.sessionStorage.setItem("portal-display-locale", "en");
+    window.navigator.language = "de-DE";
+    ({ english, german } = setup());
+    await server.ssrLoadModule("/src/ts/offline.ts?english");
+    assert.equal(document.documentElement.lang, "en");
+    assert.equal(english.hidden, false);
+    assert.equal(german.hidden, true);
+
+    window.sessionStorage.clear();
+    ({ english, german } = setup());
+    await server.ssrLoadModule("/src/ts/offline.ts?browser");
+    assert.equal(document.documentElement.lang, "de");
+    assert.equal(english.hidden, true);
+    assert.equal(german.hidden, false);
+
+    window.sessionStorage.getItem = () => { throw new Error("storage unavailable"); };
+    const originalWarn = console.warn;
+    let warning;
+    console.warn = (...args) => { warning = args; };
+    try {
+        ({ english, german } = setup());
+        await server.ssrLoadModule("/src/ts/offline.ts?blocked");
+        assert.equal(document.documentElement.lang, "de");
+        assert.equal(english.hidden, true);
+        assert.equal(german.hidden, false);
+        assert.match(warning[0], /display preferences/);
+    } finally {
+        console.warn = originalWarn;
+    }
+});
+
 test("password backup uses portal display preferences and standalone defaults", async () => {
     Object.defineProperty(globalThis, "navigator", { configurable: true, value: window.navigator });
     const setup = () => {
