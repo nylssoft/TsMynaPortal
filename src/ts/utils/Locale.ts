@@ -1,6 +1,7 @@
 import { getBrowserLanguage, getContentLanguage } from "./LanguagePreference";
 import { HttpResponseError } from "./HttpResponseError";
 import { UserPreferences } from "./UserPreferences";
+import { FetchHelper } from "./FetchHelper";
 
 /**
  * Provides methods for managing locale and translations.
@@ -798,10 +799,10 @@ export class Locale {
             this.preferences.set("locale", language);
         }
         window.sessionStorage.setItem("portal-display-locale", this.language);
-        const resp1: Response = await fetch(`/api/pwdman/locale/url/${this.getLanguage()}`);
-        const url: any = await resp1.json();
-        const resp2: Response = await fetch(url);
-        const json: any = await resp2.json();
+        const resp1: Response = await FetchHelper.fetchAsync(`/api/pwdman/locale/url/${this.getLanguage()}`);
+        const url: string = await resp1.json();
+        const resp2: Response = await FetchHelper.fetchAsync(url);
+        const json: Record<string, string> = await resp2.json();
         this.translationMap.clear();
         Object.entries(json).forEach(([key, value]) => this.translationMap.set(key, value as string));
         const contentLanguage = getContentLanguage(this.language);
