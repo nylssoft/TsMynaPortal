@@ -11,10 +11,12 @@ class Storage {
     clear() { this.values.clear(); }
 }
 
-let server, PageContext, getPortalLanguage, Controls, NoteTab, NoteService, WeatherTab, WeatherService, AboutPage;
+let server, PageContext, getPortalLanguage, Controls, NoteTab, NoteService, WeatherTab, WeatherService, AboutPage, FetchHelper, HttpResponseError;
 
 before(async () => {
     server = await createServer({ configFile: false, define: { __APP_VERSION__: JSON.stringify("test") }, server: { middlewareMode: true, hmr: { server: createHttpServer() } }, appType: "custom", optimizeDeps: { noDiscovery: true } });
+    ({ FetchHelper } = await server.ssrLoadModule("/src/ts/utils/FetchHelper.ts"));
+    ({ HttpResponseError } = await server.ssrLoadModule("/src/ts/utils/HttpResponseError.ts"));
     ({ PageContext } = await server.ssrLoadModule("/src/ts/PageContext.ts"));
     ({ getPortalLanguage } = await server.ssrLoadModule("/src/ts/utils/LanguagePreference.ts"));
     ({ Controls } = await server.ssrLoadModule("/src/ts/utils/Controls.ts"));
@@ -45,6 +47,28 @@ function contextForUser(getUserId) {
     context.authenticationClient.isLoggedIn = () => getUserId() !== null;
     context.authenticationClient.getUserInfoAsync = async () => ({ id: getUserId() });
     return context;
+}
+
+for (const language of ["en", "de"]) {
+    test(`server error titles remain translated in ${language} with HTTP status preserved`, async () => {
+        const context = contextForUser(() => null);
+        await context.locale.setLanguageAsync(language);
+        for (const status of [400, 401, 429, 502]) {
+            window.fetch = async () => new Response(JSON.stringify({ title: "WELCOME_TITLE" }), {
+                status, headers: { "content-type": "application/problem+json" }
+            });
+            await assert.rejects(FetchHelper.fetchAsync("/api/test"), error => {
+                assert.ok(error instanceof HttpResponseError);
+                assert.equal(error.status, status);
+                assert.equal(context.locale.translateError(error), language === "de" ? "Dein persönliches Portal" : "Your personal portal");
+                return true;
+            });
+        }
+        assert.equal(context.locale.translateError(new HttpResponseError(502)),
+            context.locale.translateWithArgs("ERROR_HTTP_STATUS_1", ["502"]));
+        assert.equal(context.locale.translateError(new HttpResponseError(429)),
+            context.locale.translate("ERROR_RATE_LIMITED"));
+    });
 }
 
 test("preferences follow the authenticated user across switches and reloads", async () => {
