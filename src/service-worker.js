@@ -33,6 +33,11 @@ self.addEventListener('fetch', event => {
         return;
     }
     if (request.mode !== 'navigate') return;
+    const isOffline = url.pathname === new URL(offlineUrl).pathname;
+    if (isOffline) {
+        event.respondWith(caches.match(offlineUrl, { cacheName }).then(cached => cached || fetch(request)));
+        return;
+    }
     const isPortal = url.pathname === scope.pathname || url.pathname === `${scope.pathname}index.html`;
     const isReader = url.pathname === new URL(readerUrl).pathname;
     if (!isPortal && !isReader) return;

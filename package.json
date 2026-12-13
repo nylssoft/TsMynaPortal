@@ -1,6 +1,6 @@
 {
   "name": "tsmynaportal",
-  "version": "1.6.45",
+  "version": "1.6.46",
   "description": "Web client for stockfleth.eu",
   "main": "index.js",
   "scripts": {
