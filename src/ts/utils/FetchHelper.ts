@@ -30,7 +30,7 @@ export class FetchHelper {
                     const errorResult: unknown = await resp.json();
                     if (typeof errorResult === "object" && errorResult !== null && "title" in errorResult &&
                         typeof errorResult.title === "string" && errorResult.title.length > 0) {
-                        throw new Error(errorResult.title);
+                        throw new HttpResponseError(resp.status, errorResult.title);
                     }
                 } catch (error: unknown) {
                     if (error instanceof Error && error.name !== "SyntaxError") throw error;
