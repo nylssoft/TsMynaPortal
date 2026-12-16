@@ -3,6 +3,7 @@ import { PageContext, Page } from "../PageContext";
 import { Security } from "../utils/Security";
 import { PageType, UserInfoResult } from "../TypeDefinitions";
 import { renderOtherSignIn } from "./OtherSignIn";
+import { returnToApplicationIfRequested } from "../utils/AuthenticationReturn";
 
 /**
  * Page implementation for the Login with PIN page.
@@ -39,6 +40,7 @@ export class LoginPinPage implements Page {
                 pageContext.pageType = "LOGIN_USERNAME_PASSWORD";
             } else {
                 await pageContext.authenticationClient.loginWithPinAsync(inputPin.value);
+                if (returnToApplicationIfRequested(pageContext.authenticationClient)) return;
                 const user: UserInfoResult = await pageContext.authenticationClient.getUserInfoAsync();
                 const encryptionKey: string | null = await Security.getEncryptionKeyAsync(user);
                 pageContext.pageType = encryptionKey == null ? "DATA_PROTECTION" : "DESKTOP";

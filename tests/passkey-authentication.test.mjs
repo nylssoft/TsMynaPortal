@@ -46,6 +46,7 @@ before(async () => {
     Object.defineProperty(globalThis, "navigator", { configurable: true, value: { userAgent: "browser", credentials: { get: (...args) => getCredential(...args) } } });
     globalThis.window = { isSecureContext: true, PublicKeyCredential: MockCredential, navigator: globalThis.navigator,
         crypto: { randomUUID: () => "uuid" }, sessionStorage: new Storage(), localStorage: new Storage(),
+        location: { search: "", replace() {} },
         fetch: async (url, init) => { requests.push({ url, init }); return fetchResponse(url, init); } };
 });
 after(async () => { await server.close(); });
@@ -54,6 +55,7 @@ beforeEach(() => {
     window.isSecureContext = true;
     window.sessionStorage.clear();
     window.localStorage.clear();
+    window.location.search = "";
     getCredential = async () => new MockCredential();
     fetchResponse = async url => new Response(JSON.stringify(url.endsWith("/options") ? options : authResult), { headers: { "content-type": "application/json" } });
 });
@@ -159,6 +161,41 @@ class Element {
 const find = (element, text) => element.textContent === text ? element : element.children.map(child => find(child, text)).find(Boolean);
 const findTag = (element, tag) => element.tag === tag ? element : element.children.map(child => findTag(child, tag)).find(Boolean);
 
+test("application username hints prefill an editable field and submit the edited name", async () => {
+    globalThis.document = { createElement: tag => new Element(tag) };
+    const username = "Alice +&?#%<name>";
+    let submitted;
+    const context = {
+        pageType: "LOGIN_USERNAME_PASSWORD",
+        locale: { translate: key => key, translateError: e => e.message, getLanguage: () => "en" },
+        authenticationClient: {
+            setUseLongLivedToken() {},
+            async loginAsync(name) { submitted = name; },
+            isRequiresPass2: () => true,
+        },
+        async renderAsync() {},
+    };
+    for (const application of ["skat", "backgammon", "chess"]) {
+        window.location.search = `?return=${application}&username=${encodeURIComponent(username)}`;
+        const root = new Element("root");
+        await new LoginUsernamePasswordPage().renderAsync(root, context);
+        const input = findTag(root, "input");
+        assert.equal(input.value, username);
+        assert.equal(input.disabled, false);
+        assert.equal(input.attributes.readonly, undefined);
+        input.value = "AnotherName";
+        await findTag(root, "form").listeners.submit({ preventDefault() {} });
+        assert.equal(submitted, "AnotherName");
+    }
+
+    for (const search of ["", "?return=skat", "?return=unknown&username=Alice"]) {
+        window.location.search = search;
+        const root = new Element("root");
+        await new LoginUsernamePasswordPage().renderAsync(root, context);
+        assert.equal(findTag(root, "input").value, "");
+    }
+});
+
 test("passkey sign-in routes to key entry without generating or saving a key", async () => {
     globalThis.document = { createElement: tag => new Element(tag) };
     const originalGet = Security.getEncryptionKeyAsync;
@@ -203,6 +240,59 @@ test("password, PIN and TOTP login do not replace a missing key", async () => {
             assert.equal(saved, false, page.pageType);
         }
     } finally { Security.getEncryptionKeyAsync = originalGet; Security.setEncryptionKeyAsync = originalSet; }
+});
+
+for (const application of ["skat", "backgammon", "chess"]) {
+test(`${application} return waits for completed authentication and works with every sign-in method`, async () => {
+    globalThis.document = { createElement: tag => new Element(tag) };
+    window.location.search = `?return=${application}`;
+    const destinations = [];
+    window.location.replace = value => destinations.push(value);
+    for (const [page, eventType, targetText] of [
+        [new LoginUsernamePasswordPage(), "submit"],
+        [new LoginUsernamePasswordPage(), "click", "PASSKEY_SIGN_IN"],
+        [new LoginPinPage(), "click", "BUTTON_LOGIN"],
+        [new LoginPass2Page(), "click", "BUTTON_LOGIN"],
+    ]) {
+        const root = new Element("root");
+        const context = { pageType: page.pageType, locale: { translate: key => key, translateError: e => e.message, getLanguage: () => "en" },
+            authenticationClient: { setUseLongLivedToken() {}, async loginAsync() {}, async loginWithPasskeyAsync() {},
+                async loginWithPinAsync() {}, async loginWithPass2Async() {}, getLongLivedToken: () => "long-token",
+                getToken: () => "token", isRequiresPass2: () => false, isLoggedIn: () => true,
+                async getUserInfoAsync() { throw new Error("Should return before loading portal data"); } },
+            async renderAsync() { throw new Error("Should return before rendering"); } };
+        await page.renderAsync(root, context);
+        const target = targetText ? find(root, targetText) : findTag(root, "form");
+        await target.listeners[eventType]({ preventDefault() {} });
+        assert.equal(destinations.pop(), `/${application}/?portal-login=1`, page.pageType);
+    }
+
+    const root = new Element("root");
+    const context = { pageType: "LOGIN_USERNAME_PASSWORD", locale: { translate: key => key, translateError: e => e.message, getLanguage: () => "en" },
+        authenticationClient: { setUseLongLivedToken() {}, async loginAsync() {}, isRequiresPass2: () => true },
+        async renderAsync() {} };
+    await new LoginUsernamePasswordPage().renderAsync(root, context);
+    await findTag(root, "form").listeners.submit({ preventDefault() {} });
+    assert.equal(context.pageType, "LOGIN_PASS2");
+    assert.deepEqual(destinations, []);
+});
+}
+
+test("application return rejects unregistered destinations and incomplete sessions", async () => {
+    const { returnToApplicationIfRequested } = await server.ssrLoadModule("/src/ts/utils/AuthenticationReturn.ts");
+    const destinations = [];
+    window.location.replace = value => destinations.push(value);
+    for (const value of ["", "https://example.com", "//example.com", "/chess/", "../chess", "unknown", "__proto__", "constructor"]) {
+        window.location.search = `?return=${encodeURIComponent(value)}`;
+        assert.equal(returnToApplicationIfRequested({ isLoggedIn: () => true }), false, value);
+    }
+    window.location.search = "?return=skat&return=chess";
+    assert.equal(returnToApplicationIfRequested({ isLoggedIn: () => true }), false);
+    for (const application of ["skat", "backgammon", "chess"]) {
+        window.location.search = `?return=${application}`;
+        assert.equal(returnToApplicationIfRequested({ isLoggedIn: () => false }), false);
+    }
+    assert.deepEqual(destinations, []);
 });
 
 test("new keys are generated only on request and not saved until the user saves", async () => {
