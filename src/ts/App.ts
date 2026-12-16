@@ -31,6 +31,7 @@ import { MarkdownEditPage } from "./pages/MarkdownEditPage";
 import { ManagedUserDetailPage } from "./pages/ManagedUserDetailPage";
 import { WelcomePage } from "./pages/WelcomePage";
 import { Security } from "./utils/Security";
+import { getAuthenticationReturnTarget, returnToApplicationIfRequested } from "./utils/AuthenticationReturn";
 
 /**
  * Main application class that initializes the application, handles authentication, and renders the UI.
@@ -110,13 +111,17 @@ export class App {
             return;
         } else {
             await pageContext.authenticationClient.loginWithLongLivedTokenAsync();
-            if (pageContext.authenticationClient.isLoggedIn()) {
+            if (returnToApplicationIfRequested(pageContext.authenticationClient)) {
+                return;
+            } else if (pageContext.authenticationClient.isLoggedIn()) {
                 const user = await pageContext.authenticationClient.getUserInfoAsync();
                 pageContext.pageType = await Security.getEncryptionKeyAsync(user) == null ? "DATA_PROTECTION" : "DESKTOP";
             } else if (pageContext.authenticationClient.isRequiresPin()) {
                 pageContext.pageType = "LOGIN_PIN";
             } else if (pageContext.authenticationClient.isRequiresPass2()) {
                 pageContext.pageType = "LOGIN_PASS2";
+            } else if (getAuthenticationReturnTarget()) {
+                pageContext.pageType = "LOGIN_USERNAME_PASSWORD";
             } else {
                 pageContext.pageType = "WELCOME";
             }

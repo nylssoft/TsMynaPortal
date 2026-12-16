@@ -3,6 +3,7 @@ import { PageContext, Page } from "../PageContext";
 import { Security } from "../utils/Security";
 import { PasskeyAuthentication } from "../utils/PasskeyAuthentication";
 import { PageType, UserInfoResult } from "../TypeDefinitions";
+import { getAuthenticationReturnTarget, returnToApplicationIfRequested } from "../utils/AuthenticationReturn";
 
 /**
  * Page implementation for the Login with Username and Password page.
@@ -20,6 +21,9 @@ export class LoginUsernamePasswordPage implements Page {
         const divUsername: HTMLDivElement = Controls.createDiv(divRows, "mb-3");
         Controls.createLabel(divUsername, "username-id", "form-label", pageContext.locale.translate("LABEL_NAME"));
         const inputUsername: HTMLInputElement = Controls.createInput(divUsername, "text", "username-id", "form-control");
+        if (getAuthenticationReturnTarget()) {
+            inputUsername.value = new URLSearchParams(window.location.search).get("username") ?? "";
+        }
         inputUsername.setAttribute("aria-describedby", "usernamehelp-id");
         inputUsername.setAttribute("autocomplete", "off");
         inputUsername.setAttribute("spellcheck", "false");
@@ -60,6 +64,8 @@ export class LoginUsernamePasswordPage implements Page {
             try {
                 pageContext.authenticationClient.setUseLongLivedToken(inputStaySignedIn.checked);
                 await pageContext.authenticationClient.loginWithPasskeyAsync(pageContext.locale.getLanguage(), () => parent.isConnected && pageContext.pageType === "LOGIN_USERNAME_PASSWORD");
+                if (!parent.isConnected || pageContext.pageType !== "LOGIN_USERNAME_PASSWORD") return;
+                if (returnToApplicationIfRequested(pageContext.authenticationClient)) return;
                 const user = await pageContext.authenticationClient.getUserInfoAsync();
                 const key = await Security.getEncryptionKeyAsync(user);
                 if (!parent.isConnected || pageContext.pageType !== "LOGIN_USERNAME_PASSWORD") return;
@@ -104,6 +110,7 @@ export class LoginUsernamePasswordPage implements Page {
             if (pageContext.authenticationClient.isRequiresPass2()) {
                 pageContext.pageType = "LOGIN_PASS2";
             } else {
+                if (returnToApplicationIfRequested(pageContext.authenticationClient)) return;
                 const user: UserInfoResult = await pageContext.authenticationClient.getUserInfoAsync();
                 const encryptionKey: string | null = await Security.getEncryptionKeyAsync(user);
                 pageContext.pageType = encryptionKey == null ? "DATA_PROTECTION" : "DESKTOP";

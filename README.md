@@ -8,6 +8,38 @@ This repository contains the browser application, built with TypeScript, Bootstr
 
 The welcome page is available in English and German. Returning users can **Sign in**; family and friends who do not yet have access can choose **Request an account**. Requests require approval before registration. The **Photos** card links to the slideshow and digital photo frame. The welcome page's **Games** card links to Tetris Arcade at `/tetrisarcade/`, Tetris Classic at `/tetrisclassic/`, and Arkanoid at `/arkanoid/`, all also available on the **Games** page. Most tools are on the signed-in desktop. An existing session opens the desktop if its data-protection key is available; otherwise it opens Data Protection. A pending PIN or two-factor prompt resumes instead of returning to the welcome page.
 
+### Sign-in for games and applications
+
+Applications can open `/desktop/?return=<application-id>` in the same tab to
+use portal sign-in. Supported IDs are `skat`, `backgammon`, and `chess`, returning
+to `/skat/?portal-login=1`, `/backgammon/?portal-login=1`, and
+`/chess/?portal-login=1`, respectively. An existing authenticated session returns
+immediately; otherwise password, passkey, PIN, and second-factor sign-in all
+complete before returning. A portal data-protection key is not needed for this flow.
+
+Callers can optionally append `&username=<URL-encoded-name>` to prefill the
+username/password form, for example `/desktop/?return=chess&username=Alice`.
+The field remains editable; this hint does not authenticate the user or override
+the game's account check. All three games supply the entered name automatically.
+As part of the URL, the hint can appear in browser history and server logs.
+
+The portal and application must use the same origin (scheme, host, and port),
+because the authenticated session is shared through the current tab's session
+storage. Tokens are never placed in the return URL. Each game saves the
+requested name before leaving, consumes it on return, and checks the signed-in
+account before joining. A different account produces an error without joining.
+
+To support another application, add its ID and fixed same-origin callback path
+to [`AuthenticationReturn.ts`](src/ts/utils/AuthenticationReturn.ts), and implement
+that application's callback. Unregistered IDs, arbitrary URLs, and duplicate
+`return` parameters are not used as redirect destinations. The application is
+responsible for restoring its pending action and handling authentication errors.
+This is a same-origin integration, not a cross-origin single-sign-on protocol.
+
+During local testing, expose the portal and games through one origin, proxying
+each game's path to its Vite server. Opening games directly on separate Vite
+ports prevents session sharing.
+
 ### User manual and installation
 
 The [online user manual](https://www.stockfleth.eu/desktop/manual.html) provides English and German instructions for installing and using the portal; its source is in [`src/manual.html`](src/manual.html). In the deployed application, open **User manual** from the welcome page or navigation menu. The manual uses the current tab's portal language and theme. It is publicly accessible and does not require the API, but it is not cached for offline use.
@@ -108,6 +140,9 @@ npm start
 Open [http://localhost:8080](http://localhost:8080). Vite proxies API, translation, and profile-image requests to the local backend; adjust `vite.config.js` if your backend uses a different address. To test passkeys, configure the API's passkey RP ID as `localhost` and allow the browser origin `http://localhost:8080` (or the actual Vite port).
 
 Run `npm run test:passkeys` for the focused registration, sign-in, management, account-security and navigation tests. These mock WebAuthn and the API; they do not replace testing with a real browser and authenticator. Run `npm run test:admin` for the administrator two-factor reset client tests; these mock the API.
+
+Run `node --test tests/authentication-return-startup.test.mjs tests/passkey-authentication.test.mjs`
+for application-return startup and sign-in regression tests.
 
 Run `npm run build` to type-check the client and generate static files in `dist`. The build includes `index.html`, `password-backup.html` and `manual.html`, the manifest, icons, offline page, and a generated service worker. Service-worker registration is disabled in the Vite development server; test the production build on HTTPS or localhost. When deploying, serve the contents over HTTPS and configure the site to route the portal's API and related backend requests to MynaAPIServer. The **About** page's image gallery links to the separately deployed TsSlideShow at `/slideshow/`, which restores the user's shuffle setting. Tetris Arcade and Tetris Classic are available at `/tetrisarcade/` and `/tetrisclassic/`, respectively. Serve `service-worker.js` without a long-lived cache (for example `Cache-Control: no-cache`) and deploy the complete build together. The portal CSP must permit the same-origin manifest and worker (`manifest-src 'self'; worker-src 'self'`, or appropriate fallbacks). The worker caches only the offline page and the reader's static files; do not apply a blanket offline fallback or caching rule to API responses or the manual. The **About** page shows the client version and the running API version from `GET /api/version`.
 
