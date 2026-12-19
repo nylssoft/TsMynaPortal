@@ -141,18 +141,20 @@ export class AccountSettingsTab implements SettingsTab {
         const divCol1Photo: HTMLDivElement = Controls.createDiv(divRowPhoto, "col-4 text-start");
         Controls.createLabel(divCol1Photo, "upload-photo-input-id", "form-label", pageContext.locale.translate("LABEL_PROFILE_PHOTO"));
         const divCol2Photo: HTMLDivElement = Controls.createDiv(divRowPhoto, "col-4");
-        const photoImg: HTMLImageElement = Controls.createElement(divCol2Photo, "img", "img-thumbnail") as HTMLImageElement;
-        photoImg.id = "profile-photo-id";
-        photoImg.width = 90;
-        photoImg.height = 90;
-        photoImg.title = pageContext.locale.translate("INFO_PROFILE_PHOTO");
-        photoImg.addEventListener("click", _ => this.onSelectPhoto());
-        photoImg.setAttribute("role", "button");
+        const photoButton = Controls.createButton(divCol2Photo, "button", "", "btn img-thumbnail p-0", "profile-photo-id");
+        photoButton.style.width = "90px";
+        photoButton.style.height = "90px";
+        photoButton.title = pageContext.locale.translate("INFO_PROFILE_PHOTO");
+        photoButton.setAttribute("aria-label", photoButton.title);
+        photoButton.addEventListener("click", _ => this.onSelectPhoto());
         if (userDetails.photo == null) {
-            photoImg.src = "/images/buttons/user-new-3.png";
+            const icon = Controls.createElement(photoButton, "i", "bi bi-person-circle fs-1");
+            icon.setAttribute("aria-hidden", "true");
         }
         else {
+            const photoImg = Controls.createElement(photoButton, "img", "w-100 h-100") as HTMLImageElement;
             photoImg.src = userDetails.photo;
+            photoImg.alt = "";
             const divCol3Photo: HTMLDivElement = Controls.createDiv(divRowPhoto, "col-4");
             const iMinus: HTMLElement = Controls.createElement(divCol3Photo, "i", "bi bi-person-x fs-3 ms-2");
             iMinus.setAttribute("role", "button");

@@ -19,6 +19,7 @@ class Element {
         remove: name => { this.attributes.class = (this.attributes.class ?? "").split(/\s+/).filter(item => item !== name).join(" "); }
     };
     addEventListener(type, handler) { this.listeners[type] = handler; }
+    click() { this.clicked = true; this.listeners.click?.({ preventDefault() {} }); }
     querySelectorAll(tag) { return all(this, node => node.tag === tag); }
 }
 const all = (node, predicate) => [...(predicate(node) ? [node] : []), ...node.children.flatMap(child => all(child, predicate))];
@@ -62,6 +63,38 @@ test("account settings offers separate navigation without rendering the three se
     await byId("button-secure-account-id").listeners.click(event);
     assert.equal(ctx.pageType, "SECURE_ACCOUNT");
     assert.equal(ctx.renders, 2);
+});
+
+test("account photo placeholder opens the file picker without a server image", async () => {
+    const ctx = context();
+    await new AccountSettingsTab().renderAsync(ctx, root, new Element("div"));
+    const button = byId("profile-photo-id");
+    assert.equal(button.tag, "button");
+    assert.equal(button.attributes.type, "button");
+    assert.equal(button.attributes["aria-label"], "INFO_PROFILE_PHOTO");
+    assert.equal(button.children[0].attributes.class, "bi bi-person-circle fs-1");
+    assert.equal(button.children[0].attributes["aria-hidden"], "true");
+    assert.equal(all(button, node => node.tag === "img").length, 0);
+    assert.equal(all(root, node => node.attributes["data-bs-target"] === "#confirmationdialog-id_removephoto").length, 0);
+    button.click();
+    assert.equal(byId("upload-photo-input-id").clicked, true);
+});
+
+test("account photo remains visible and can be changed or removed", async () => {
+    const ctx = context();
+    ctx.authenticationClient.getUserInfoAsync = async () => ({ email: "test@example.com", photo: "/api/pwdman/photo/content?photoId=123", useLongLivedToken: false, requires2FA: false, allowResetPassword: true });
+    let removed = false;
+    ctx.authenticationClient.removePhotoAsync = async () => { removed = true; };
+    await new AccountSettingsTab().renderAsync(ctx, root, new Element("div"));
+    const button = byId("profile-photo-id");
+    assert.equal(button.children[0].tag, "img");
+    assert.equal(button.children[0].src, "/api/pwdman/photo/content?photoId=123");
+    button.click();
+    assert.equal(byId("upload-photo-input-id").clicked, true);
+    assert.equal(all(root, node => node.attributes["data-bs-target"] === "#confirmationdialog-id_removephoto").length, 1);
+    await byId("confirmationyesbutton-id_removephoto").listeners.click(event);
+    assert.equal(removed, true);
+    assert.equal(ctx.renders, 1);
 });
 
 test("password and passkey buttons retain their styles and account deletion is on the management page", async () => {
