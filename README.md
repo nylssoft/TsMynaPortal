@@ -6,7 +6,9 @@ This repository contains the browser application, built with TypeScript, Bootstr
 
 ## Getting started
 
-The welcome page is available in English and German. Returning users can **Sign in**; family and friends who do not yet have access can choose **Request an account**. Requests require approval before registration. The **Photos** card links to the slideshow and digital photo frame. The welcome page's **Games** card links to Tetris Arcade at `/tetrisarcade/`, Tetris Classic at `/tetrisclassic/`, and Arkanoid at `/arkanoid/`, all also available on the **Games** page. Most tools are on the signed-in desktop. An existing session opens the desktop if its data-protection key is available; otherwise it opens Data Protection. A pending PIN or two-factor prompt resumes instead of returning to the welcome page.
+The welcome page is available in English and German. Returning users can **Sign in**; family and friends who do not yet have access can choose **Request an account**. Requests require approval before registration. The **Photos** card shows a carousel linking to the slideshow, digital photo frame, and Bärbel Jentz's website, using the images from the About page. The external website opens in a new tab. The welcome page's **Games** card shows an image carousel for Tetris Arcade, Tetris Classic, Arkanoid, Skat, Backgammon, and Chess, using screenshots of the live games. Select an image or game name to open the game in the current tab. Most tools are on the signed-in desktop. An existing session opens the desktop if its data-protection key is available; otherwise it opens Data Protection. A pending PIN or two-factor prompt resumes instead of returning to the welcome page.
+
+The welcome page also features a carousel of restaurants from the About page, in a matching card within the responsive, equal-sized feature-card grid. Select a photo or name to open the restaurant's website in a new tab. Its photos are bundled with the portal, center-cropped and resized to 320 × 200 pixels. The curated list must be reviewed periodically for closures and changed links.
 
 ### Sign-in for games and applications
 
@@ -140,6 +142,10 @@ npm start
 Open [http://localhost:8080](http://localhost:8080). Vite proxies API, translation, and profile-image requests to the local backend; adjust `vite.config.js` if your backend uses a different address. To test passkeys, configure the API's passkey RP ID as `localhost` and allow the browser origin `http://localhost:8080` (or the actual Vite port).
 
 Run `npm run test:passkeys` for the focused registration, sign-in, management, account-security and navigation tests. These mock WebAuthn and the API; they do not replace testing with a real browser and authenticator. Run `npm run test:admin` for the administrator two-factor reset client tests; these mock the API.
+
+Welcome-page carousel images are bundled in `src/public/images/restaurants/`, `src/public/images/games/`, and `src/public/images/photos/` and copied into the build. All are 320 × 200 pixels: restaurant and photo images are center-cropped, while game screenshots use transparent padding to preserve the full image and let the carousel background follow the light or dark theme. They use relative URLs so they also work when the portal is deployed under `/desktop/`, without API image requests. The separate About and Games pages still use their original images under `/images/markdown/`, which Vite proxies to the local API server.
+
+The six welcome-page game screenshots were refreshed from the live games at `https://www.stockfleth.eu/` on 2026-12-21. The board/card games use computer-game views; the captures exclude public leaderboards. Refresh these bundled previews when the live games change.
 
 Run `node --test tests/authentication-return-startup.test.mjs tests/passkey-authentication.test.mjs`
 for application-return startup and sign-in regression tests.
