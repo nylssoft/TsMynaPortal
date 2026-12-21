@@ -1,4 +1,5 @@
 import { Controls } from "../utils/Controls";
+import { FetchHelper } from "../utils/FetchHelper";
 import { PageContext, Page } from "../PageContext";
 import { PageType } from "../TypeDefinitions";
 
@@ -20,6 +21,66 @@ export class GamesPage implements Page {
         this.createGamesCard(col5, pageContext, "/images/markdown/welcome/tetris-arcade.png", "GAMES_TETRIS_ARCADE", "/tetrisarcade/");
         const col6: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
         this.createGamesCard(col6, pageContext, "/images/markdown/welcome/tetris-classic.png", "GAMES_TETRIS_CLASSIC", "/tetrisclassic/");
+
+        const auth = pageContext.authenticationClient;
+        if (!auth.isLoggedIn()) return;
+        const token = auth.getToken();
+        if (!token) return;
+        const alerts = Controls.createDiv(parent, "mt-3");
+        try {
+            auth.resetUserInfo();
+            const user = await auth.getUserInfoAsync();
+            if (!auth.isLoggedIn() || auth.getToken() !== token || !user.roles.includes("skatadmin")) return;
+            const section = Controls.createElement(parent, "section", "mt-3");
+            Controls.createHeading(section, 2, "h5", pageContext.locale.translate("SKAT_EXPORT_TITLE"));
+            Controls.createParagraph(section, "small text-body-secondary", pageContext.locale.translate("SKAT_EXPORT_WARNING"));
+            const button = Controls.createButton(section, "button", pageContext.locale.translate("SKAT_EXPORT_DOWNLOAD"), "btn btn-outline-primary", "skat-export-id");
+            const status = Controls.createDiv(section, "small mt-2");
+            status.setAttribute("role", "status");
+            button.addEventListener("click", async () => {
+                if (button.disabled) return;
+                button.disabled = true;
+                Controls.removeAllChildren(alerts);
+                status.textContent = pageContext.locale.translate("SKAT_EXPORT_PREPARING");
+                try {
+                    if (!auth.isLoggedIn() || auth.getToken() !== token) throw new Error("ERROR_INVALID_TOKEN");
+                    const response = await FetchHelper.fetchAsync("/api/skat/gamehistories/export", { headers: { token } });
+                    const contentType = response.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();
+                    if (contentType !== "application/json") throw new Error("ERROR_EXPORT_RESPONSE");
+                    const blob = await response.blob();
+                    const text = await blob.text();
+                    let data: unknown;
+                    try {
+                        data = JSON.parse(text);
+                    } catch (error: unknown) {
+                        if (error instanceof SyntaxError) throw new Error("ERROR_EXPORT_RESPONSE");
+                        throw error;
+                    }
+                    if (!Array.isArray(data)) throw new Error("ERROR_EXPORT_RESPONSE");
+                    if (!auth.isLoggedIn() || auth.getToken() !== token) throw new Error("ERROR_INVALID_TOKEN");
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.href = url;
+                    link.download = "skat-game-histories.json";
+                    link.style.display = "none";
+                    document.body.appendChild(link);
+                    try {
+                        link.click();
+                    } finally {
+                        document.body.removeChild(link);
+                        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    }
+                    status.textContent = pageContext.locale.translate("SKAT_EXPORT_STARTED");
+                } catch (error: unknown) {
+                    status.textContent = "";
+                    Controls.createAlert(alerts, pageContext.locale.translateError(error));
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        } catch (error: unknown) {
+            Controls.createAlert(alerts, pageContext.locale.translateError(error));
+        }
     }
 
     private createGamesCard(parent: HTMLDivElement, pageContext: PageContext, image: string, cardTitle: string, btnUrl: string) {
