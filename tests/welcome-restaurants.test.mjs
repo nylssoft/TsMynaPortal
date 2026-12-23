@@ -76,13 +76,13 @@ test("games carousel replaces the link list and uses independent controls and sa
     assert.equal(body.children.length, 2);
     assert.equal(body.children[1], carousel);
     const expected = [
-        ["TETRIS_ARCADE", "tetris-arcade", "/tetrisarcade/"],
-        ["TETRIS_CLASSIC", "tetris-classic", "/tetrisclassic/"],
-        ["ARKANOID", "arkanoid", "/arkanoid/"],
-        ["SKAT", "skat", "/skat/"],
-        ["BACKGAMMON", "backgammon", "/backgammon/"],
-        ["CHESS", "chess", "/chess/"],
-        ["BOMBRUNNER", "bombrunner", "/bombrunner"]
+        ["TETRIS_ARCADE", "tetris-arcade.png", "/tetrisarcade/"],
+        ["TETRIS_CLASSIC", "tetris-classic.png", "/tetrisclassic/"],
+        ["ARKANOID", "arkanoid.png", "/arkanoid/"],
+        ["SKAT", "skat.png?v=2", "/skat/"],
+        ["BACKGAMMON", "backgammon.png", "/backgammon/"],
+        ["CHESS", "chess.png", "/chess/"],
+        ["BOMBRUNNER", "bombrunner.png", "/bombrunner"]
     ];
     const slides = carousel.children[0].children;
     assert.equal(slides.length, expected.length);
@@ -93,7 +93,7 @@ test("games carousel replaces the link list and uses independent controls and sa
         assert.equal(link.tag, "a");
         assert.equal(link.href, url);
         assert.equal(link.target, undefined);
-        assert.equal(link.children[0].src, `images/games/${image}.png`);
+        assert.equal(link.children[0].src, `images/games/${image}`);
         assert.equal(link.children[1].textContent, `translated-GAMES_${name}`);
     });
 
@@ -142,7 +142,9 @@ test("game and photo carousel images are bundled at a uniform 320 by 200 pixels"
     const images = descendants(root, node => node.tag === "img" && /^images\/(games|photos)\//.test(node.src));
     assert.equal(images.length, 10);
     await Promise.all(images.map(async image => {
-        const bytes = await readFile(new URL(`../src/public/${image.src}`, import.meta.url));
+        const path = new URL(`../src/public/${image.src}`, import.meta.url);
+        path.search = "";
+        const bytes = await readFile(path);
         assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", image.src);
         assert.equal(bytes.readUInt32BE(16), 320, image.src);
         assert.equal(bytes.readUInt32BE(20), 200, image.src);
@@ -159,20 +161,20 @@ test("Games page uses the bundled carousel screenshots and links each game", asy
             authenticationClient: { isLoggedIn: () => false }
         });
         const expected = [
-            ["arkanoid", "/arkanoid/"],
-            ["backgammon", "/backgammon/"],
-            ["chess", "/chess/"],
-            ["skat", "/skat/"],
-            ["tetris-arcade", "/tetrisarcade/"],
-            ["tetris-classic", "/tetrisclassic/"],
-            ["bombrunner", "/bombrunner"]
+            ["arkanoid.png", "/arkanoid/"],
+            ["backgammon.png", "/backgammon/"],
+            ["chess.png", "/chess/"],
+            ["skat.png?v=2", "/skat/"],
+            ["tetris-arcade.png", "/tetrisarcade/"],
+            ["tetris-classic.png", "/tetrisclassic/"],
+            ["bombrunner.png", "/bombrunner"]
         ];
         const columns = root.children[0].children;
         assert.equal(columns.length, expected.length);
         columns.forEach((column, index) => {
             const [imageName, url] = expected[index];
             const image = column.children[0].children[0];
-            assert.equal(image.src, `images/games/${imageName}.png`);
+            assert.equal(image.src, `images/games/${imageName}`);
             image.listeners.click();
             assert.equal(globalThis.window.location.href, url);
         });
