@@ -10,17 +10,19 @@ export class GamesPage implements Page {
     async renderAsync(parent: HTMLElement, pageContext: PageContext): Promise<void> {
         const row: HTMLDivElement = Controls.createDiv(parent, "row");
         const col1: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
-        this.createGamesCard(col1, pageContext, "/images/markdown/welcome/arkanoid.png", "GAMES_ARKANOID", "/arkanoid/");
+        this.createGamesCard(col1, pageContext, "images/games/arkanoid.png", "GAMES_ARKANOID", "/arkanoid/");
         const col2: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
-        this.createGamesCard(col2, pageContext, "/images/markdown/welcome/backgammon.png", "GAMES_BACKGAMMON", "/backgammon/");
+        this.createGamesCard(col2, pageContext, "images/games/backgammon.png", "GAMES_BACKGAMMON", "/backgammon/");
         const col3: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
-        this.createGamesCard(col3, pageContext, "/images/markdown/welcome/chess.png", "GAMES_CHESS", "/chess/");
+        this.createGamesCard(col3, pageContext, "images/games/chess.png", "GAMES_CHESS", "/chess/");
         const col4: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
-        this.createGamesCard(col4, pageContext, "/images/markdown/welcome/skat.png", "GAMES_SKAT", "/skat/");
+        this.createGamesCard(col4, pageContext, "images/games/skat.png", "GAMES_SKAT", "/skat/");
         const col5: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
-        this.createGamesCard(col5, pageContext, "/images/markdown/welcome/tetris-arcade.png", "GAMES_TETRIS_ARCADE", "/tetrisarcade/");
+        this.createGamesCard(col5, pageContext, "images/games/tetris-arcade.png", "GAMES_TETRIS_ARCADE", "/tetrisarcade/");
         const col6: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
-        this.createGamesCard(col6, pageContext, "/images/markdown/welcome/tetris-classic.png", "GAMES_TETRIS_CLASSIC", "/tetrisclassic/");
+        this.createGamesCard(col6, pageContext, "images/games/tetris-classic.png", "GAMES_TETRIS_CLASSIC", "/tetrisclassic/");
+        const col7: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
+        this.createGamesCard(col7, pageContext, "images/games/bombrunner.png", "GAMES_BOMBRUNNER", "/bombrunner");
 
         const auth = pageContext.authenticationClient;
         if (!auth.isLoggedIn()) return;

@@ -48,7 +48,8 @@ export class WelcomePage implements Page {
                     ["GAMES_ARKANOID", "arkanoid", "/arkanoid/"],
                     ["GAMES_SKAT", "skat", "/skat/"],
                     ["GAMES_BACKGAMMON", "backgammon", "/backgammon/"],
-                    ["GAMES_CHESS", "chess", "/chess/"]
+                    ["GAMES_CHESS", "chess", "/chess/"],
+                    ["GAMES_BOMBRUNNER", "bombrunner", "/bombrunner"]
                 ];
                 this.createCarousel(body, context, "games-carousel",
                     games.map(([name, image, url]) => [locale.translate(name), `images/games/${image}.png`, url]),
