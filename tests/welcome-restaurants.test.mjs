@@ -79,7 +79,7 @@ test("games carousel replaces the link list and uses independent controls and sa
         ["TETRIS_ARCADE", "tetris-arcade.png", "/tetrisarcade/"],
         ["TETRIS_CLASSIC", "tetris-classic.png", "/tetrisclassic/"],
         ["ARKANOID", "arkanoid.png", "/arkanoid/"],
-        ["SKAT", "skat.png?v=2", "/skat/"],
+        ["SKAT", "skat.png?v=3", "/skat/"],
         ["BACKGAMMON", "backgammon.png", "/backgammon/"],
         ["CHESS", "chess.png", "/chess/"],
         ["BOMBRUNNER", "bombrunner.png", "/bombrunner"]
@@ -164,7 +164,7 @@ test("Games page uses the bundled carousel screenshots and links each game", asy
             ["arkanoid.png", "/arkanoid/"],
             ["backgammon.png", "/backgammon/"],
             ["chess.png", "/chess/"],
-            ["skat.png?v=2", "/skat/"],
+            ["skat.png?v=3", "/skat/"],
             ["tetris-arcade.png", "/tetrisarcade/"],
             ["tetris-classic.png", "/tetrisclassic/"],
             ["bombrunner.png", "/bombrunner"]

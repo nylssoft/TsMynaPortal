@@ -46,7 +46,7 @@ export class WelcomePage implements Page {
                     ["GAMES_TETRIS_ARCADE", "tetris-arcade.png", "/tetrisarcade/"],
                     ["GAMES_TETRIS_CLASSIC", "tetris-classic.png", "/tetrisclassic/"],
                     ["GAMES_ARKANOID", "arkanoid.png", "/arkanoid/"],
-                    ["GAMES_SKAT", "skat.png?v=2", "/skat/"],
+                    ["GAMES_SKAT", "skat.png?v=3", "/skat/"],
                     ["GAMES_BACKGAMMON", "backgammon.png", "/backgammon/"],
                     ["GAMES_CHESS", "chess.png", "/chess/"],
                     ["GAMES_BOMBRUNNER", "bombrunner.png", "/bombrunner"]

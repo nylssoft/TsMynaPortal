@@ -16,7 +16,7 @@ export class GamesPage implements Page {
         const col3: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
         this.createGamesCard(col3, pageContext, "images/games/chess.png", "GAMES_CHESS", "/chess/");
         const col4: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
-        this.createGamesCard(col4, pageContext, "images/games/skat.png?v=2", "GAMES_SKAT", "/skat/");
+        this.createGamesCard(col4, pageContext, "images/games/skat.png?v=3", "GAMES_SKAT", "/skat/");
         const col5: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
         this.createGamesCard(col5, pageContext, "images/games/tetris-arcade.png", "GAMES_TETRIS_ARCADE", "/tetrisarcade/");
         const col6: HTMLDivElement = Controls.createDiv(row, "col-6 col-sm-4 col-lg-2");
