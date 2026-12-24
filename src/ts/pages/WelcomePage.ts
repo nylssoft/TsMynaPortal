@@ -43,12 +43,12 @@ export class WelcomePage implements Page {
                 ], "PHOTO");
             } else if (feature === "GAMES") {
                 const games = [
-                    ["GAMES_TETRIS_ARCADE", "tetris-arcade.png", "/tetrisarcade/"],
-                    ["GAMES_TETRIS_CLASSIC", "tetris-classic.png", "/tetrisclassic/"],
-                    ["GAMES_ARKANOID", "arkanoid.png", "/arkanoid/"],
+                    ["GAMES_TETRIS_ARCADE", "tetris-arcade.png?v=2", "/tetrisarcade/"],
+                    ["GAMES_TETRIS_CLASSIC", "tetris-classic.png?v=2", "/tetrisclassic/"],
+                    ["GAMES_ARKANOID", "arkanoid.png?v=2", "/arkanoid/"],
                     ["GAMES_SKAT", "skat.png?v=3", "/skat/"],
                     ["GAMES_BACKGAMMON", "backgammon.png", "/backgammon/"],
-                    ["GAMES_CHESS", "chess.png", "/chess/"],
+                    ["GAMES_CHESS", "chess.png?v=2", "/chess/"],
                     ["GAMES_BOMBRUNNER", "bombrunner.png", "/bombrunner"]
                 ];
                 this.createCarousel(body, context, "games-carousel",
