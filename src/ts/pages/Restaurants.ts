@@ -22,7 +22,7 @@ export const restaurants = [
     ["GIGI", "2023-02.png", "https://www.gigi.restaurant/"],
     ["Jiro", "2023-01.png", "https://www.jiro-munich.de/"],
     ["Der Wolfsbarsch", "2022-06.png", "https://der-wolfsbarsch.de/"],
-    ["HA Vietnamese Cuisine", "2022-05.png", "https://www.ha-vietnamesecuisine.de/"],
+    ["HA Viet", "2022-05.png", "https://www.ha-vietnamesecuisine.de/"],
     ["Tahdig", "2020-01.jpg", "https://www.tahdig.de/"],
     ["Il Trullo", "2019-10.jpg", "https://ristoranteiltrullo.de/"],
     ["Cevicheria Pez", "2019-06.jpg", "https://cevicheria-pez.de/"],
