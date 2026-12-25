@@ -22,7 +22,7 @@ export default {
           assets.add(name)
           if (item.type === 'chunk') {
             for (const dependency of [...item.imports, ...item.dynamicImports, ...item.referencedFiles,
-              ...(item.viteMetadata?.importedCss || []), ...(item.viteMetadata?.importedAssets || [])]) addAsset(dependency)
+            ...(item.viteMetadata?.importedCss || []), ...(item.viteMetadata?.importedAssets || [])]) addAsset(dependency)
           }
         }
         for (const match of String(page.source).matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)) addAsset(match[1])
@@ -72,7 +72,11 @@ export default {
       '/api': 'http://localhost:5000',
       '/locale/de.json': 'http://localhost:5000',
       '/locale/en.json': 'http://localhost:5000',
-      '/images/sample/': 'http://localhost:5000'
+      '/images/sample/': 'http://localhost:5000',
+      '/skat': {
+        target: 'http://localhost:8081',
+        ws: true,
+      },
     },
   },
   // Optional: Silence Sass deprecation warnings. See note below.
