@@ -6,9 +6,6 @@ import { HttpResponseError } from "./HttpResponseError";
  */
 export class FetchHelper {
 
-    /** Timestamp of the last activity, e.g. updated on each fetch call */
-    static lastActivityDateTime: number = Date.now();
-
     /**
      * Fetches data from the specified URL and returns the response.
      * If the response is not ok, it throws an error with the message from the response
@@ -21,7 +18,6 @@ export class FetchHelper {
      * @returns response object.
      */
     static async fetchAsync(url: string, options?: RequestInit, acceptedStatuses: number[] = []): Promise<Response> {
-        this.lastActivityDateTime = Date.now();
         const resp: Response = await window.fetch(url, options);
         if (!resp.ok && !acceptedStatuses.includes(resp.status)) {
             const contentType = resp.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase();

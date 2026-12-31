@@ -49,6 +49,218 @@ function contextForUser(getUserId) {
     return context;
 }
 
+test("inactivity timeout persists per account, defaults safely, and rejects unsupported values", async t => {
+    let userId = 1;
+    const context = contextForUser(() => userId);
+    await context.syncPreferencesAsync();
+    assert.equal(context.settings.getAutoLogoutMinutes(), 10);
+    context.settings.setAutoLogoutMinutes(30);
+    userId = 2;
+    await context.syncPreferencesAsync();
+    assert.equal(context.settings.getAutoLogoutMinutes(), 10);
+    context.settings.setAutoLogoutMinutes(5);
+    userId = 1;
+    await context.syncPreferencesAsync();
+    assert.equal(context.settings.getAutoLogoutMinutes(), 30);
+    const reloaded = contextForUser(() => 1);
+    await reloaded.syncPreferencesAsync();
+    assert.equal(reloaded.settings.getAutoLogoutMinutes(), 30);
+    for (const invalid of [0, -5, 7, 10.5, NaN, Infinity]) {
+        assert.throws(() => context.settings.setAutoLogoutMinutes(invalid), /ERROR_INVALID_PARAMETERS/);
+        assert.equal(context.settings.getAutoLogoutMinutes(), 30);
+    }
+    const warning = t.mock.method(console, "warn", () => {});
+    for (const invalid of ["", "garbage", "0", "7", "Infinity"]) {
+        context.preferences.set("auto-logout-minutes", invalid);
+        assert.equal(context.settings.getAutoLogoutMinutes(), 10);
+    }
+    assert.equal(warning.mock.callCount(), 5);
+});
+
+function inactivityHarness(t) {
+    let now = 1_000_000, nextInterval = 0, reloads = 0;
+    const intervals = new Map(), listeners = new Map(), toasts = [];
+    t.mock.method(Date, "now", () => now);
+    class Element {
+        children = []; listeners = {};
+        appendChild(child) { this.children.push(child); }
+        removeChild(child) { this.children.splice(this.children.indexOf(child), 1); }
+        get lastChild() { return this.children.at(-1); }
+        setAttribute() {}
+        addEventListener(type, callback) { this.listeners[type] = callback; }
+    }
+    const main = new Element();
+    document.createElement = () => new Element();
+    const find = (node, id) => node.id === id ? node : node.children.map(child => find(child, id)).find(Boolean);
+    document.getElementById = id => id === "main-id" ? main : find(main, id);
+    document.addEventListener = (type, handler) => listeners.set(type, handler);
+    document.removeEventListener = (type, handler) => { if (listeners.get(type) === handler) listeners.delete(type); };
+    document.visibilityState = "visible";
+    window.setInterval = callback => { intervals.set(++nextInterval, callback); return nextInterval; };
+    window.clearInterval = id => intervals.delete(id);
+    window.location = { reload: () => { reloads++; } };
+    window.bootstrap = { Toast: { getOrCreateInstance: () => {
+        const toast = { shown: false, disposed: false,
+            isShown() { return this.shown; }, show() { this.shown = true; },
+            hide() { this.shown = false; }, dispose() { this.disposed = true; } };
+        toasts.push(toast);
+        return toast;
+    } } };
+    const context = contextForUser(() => 1);
+    let user = { id: 1, usePin: false, useLongLivedToken: false };
+    context.authenticationClient.getUserInfoAsync = async () => user;
+    context.registerPage({ pageType: "WELCOME", renderAsync: async () => {} });
+    context.registerPage({ pageType: "NAVIGATION_BAR", renderAsync: async () => {} });
+    return {
+        context, intervals, listeners, toasts,
+        setUser: value => { user = value; },
+        advance(seconds) { now += seconds * 1000; },
+        tick() { for (const callback of [...intervals.values()]) callback(); },
+        interact(type, isTrusted = true) { listeners.get(type)?.({ type, isTrusted }); },
+        byId: id => find(main, id),
+        get reloads() { return reloads; }
+    };
+}
+
+test("each configured timeout warns exactly one minute before expiry and retains the long-lived token", async t => {
+    for (const minutes of [5, 10, 15, 30, 60]) {
+        const h = inactivityHarness(t);
+        await h.context.syncPreferencesAsync();
+        h.context.settings.setAutoLogoutMinutes(minutes);
+        await h.context.renderAsync();
+        window.sessionStorage.setItem("authresult", "session");
+        window.localStorage.setItem("pwdman-lltoken", "remembered");
+        h.advance(minutes * 60 - 61); h.tick();
+        assert.equal(h.toasts.at(-1).shown, false);
+        h.advance(1); h.tick();
+        assert.equal(h.toasts.at(-1).shown, true);
+        assert.equal(h.byId("toast-logout-timer-id").textContent, "in 60 seconds...");
+        h.advance(59); h.tick();
+        assert.equal(h.reloads, 0);
+        h.advance(1); h.tick();
+        assert.equal(h.reloads, 1);
+        assert.equal(window.sessionStorage.getItem("authresult"), null);
+        assert.equal(window.localStorage.getItem("pwdman-lltoken"), "remembered");
+        assert.equal(h.intervals.size, 0);
+        assert.equal(h.listeners.size, 0);
+        t.mock.restoreAll();
+    }
+});
+
+test("page rerenders keep one timer and stop it when the session is no longer eligible", async t => {
+    const h = inactivityHarness(t);
+    await h.context.renderAsync();
+    await h.context.renderAsync();
+    assert.equal(h.intervals.size, 1);
+    assert.equal(h.listeners.size, 6);
+    assert.equal(h.toasts[0].disposed, true);
+    h.setUser({ id: 1, usePin: false, useLongLivedToken: true });
+    await h.context.renderAsync();
+    assert.equal(h.intervals.size, 0);
+    assert.equal(h.listeners.size, 0);
+    h.setUser({ id: 1, usePin: true, useLongLivedToken: true });
+    await h.context.renderAsync();
+    assert.equal(h.intervals.size, 1);
+    h.context.authenticationClient.isLoggedIn = () => false;
+    h.tick();
+    assert.equal(h.intervals.size, 0);
+    assert.equal(h.listeners.size, 0);
+    assert.equal(h.reloads, 0);
+});
+
+test("user interaction hides the warning and renews the deadline but API calls do not", async t => {
+    const h = inactivityHarness(t);
+    await h.context.renderAsync();
+    h.advance(540); h.tick();
+    assert.equal(h.toasts.at(-1).shown, true);
+    h.interact("pointermove");
+    assert.equal(h.toasts.at(-1).shown, false);
+    h.advance(540); h.tick();
+    assert.equal(h.toasts.at(-1).shown, true);
+    await FetchHelper.fetchAsync("/api/test");
+    h.tick();
+    assert.equal(h.toasts.at(-1).shown, true);
+    h.interact("pointerdown");
+    assert.equal(h.toasts.at(-1).shown, false);
+    h.advance(60); h.tick();
+    assert.equal(h.reloads, 0);
+});
+
+test("all supported interactions renew activity and frequent movements are throttled", async t => {
+    const h = inactivityHarness(t);
+    await h.context.renderAsync();
+    for (const type of ["pointermove", "pointerdown", "keydown", "wheel", "touchmove"]) {
+        h.advance(200);
+        h.interact(type);
+        h.advance(200);
+        h.tick();
+        assert.equal(h.reloads, 0, type);
+    }
+    h.context.updateActivity();
+    const original = h.context.lastActivityDateTime;
+    for (const type of ["pointermove", "wheel", "touchmove"]) {
+        h.advance(0.2);
+        h.interact(type);
+        assert.equal(h.context.lastActivityDateTime, original);
+    }
+    h.advance(0.4);
+    h.interact("pointermove");
+    assert.equal(h.context.lastActivityDateTime, original + 1000);
+});
+
+test("synthetic and hidden-tab events cannot renew activity", async t => {
+    const h = inactivityHarness(t);
+    await h.context.renderAsync();
+    h.advance(400);
+    h.interact("keydown", false);
+    document.visibilityState = "hidden";
+    h.interact("pointermove");
+    h.advance(200); h.tick();
+    assert.equal(h.reloads, 1);
+});
+
+test("an interaction, explicit update or rerender after expiry cannot revive the session", async t => {
+    for (const action of ["interaction", "update", "render"]) {
+        const h = inactivityHarness(t);
+        await h.context.renderAsync();
+        h.advance(600);
+        if (action === "interaction") h.interact("keydown");
+        else if (action === "update") h.context.updateActivity();
+        else await h.context.renderAsync();
+        assert.equal(h.reloads, 1, action);
+        assert.equal(h.intervals.size, 0);
+        assert.equal(h.listeners.size, 0);
+        t.mock.restoreAll();
+    }
+});
+
+test("background API requests and rerenders do not postpone expiry", async t => {
+    const h = inactivityHarness(t);
+    await h.context.renderAsync();
+    h.advance(400);
+    await FetchHelper.fetchAsync("/api/test");
+    await h.context.renderAsync();
+    h.advance(200); h.tick();
+    assert.equal(h.reloads, 1);
+});
+
+test("visibility return checks elapsed time even without warning elements or Bootstrap", async t => {
+    const h = inactivityHarness(t);
+    delete window.bootstrap;
+    const error = t.mock.method(console, "error", () => {});
+    await h.context.renderAsync();
+    assert.equal(error.mock.callCount(), 1);
+    document.getElementById("main-id").children.length = 0;
+    h.advance(601);
+    document.visibilityState = "hidden";
+    h.listeners.get("visibilitychange")();
+    assert.equal(h.reloads, 0);
+    document.visibilityState = "visible";
+    h.listeners.get("visibilitychange")();
+    assert.equal(h.reloads, 1);
+    assert.equal(h.intervals.size, 0);
+});
+
 for (const language of ["en", "de"]) {
     test(`server error titles remain translated in ${language} with HTTP status preserved`, async () => {
         const context = contextForUser(() => null);

@@ -2,7 +2,25 @@ import { SettingsTabType } from "../TypeDefinitions";
 import { UserPreferences } from "../utils/UserPreferences";
 
 export class Settings {
+    static readonly autoLogoutMinutesOptions: readonly number[] = [5, 10, 15, 30, 60];
+
     constructor(private readonly preferences: UserPreferences) {}
+
+    getAutoLogoutMinutes(): number {
+        const stored = this.preferences.get("auto-logout-minutes");
+        if (stored === null) return 10;
+        const minutes = Number(stored);
+        if (Settings.autoLogoutMinutesOptions.includes(minutes)) return minutes;
+        console.warn("Invalid automatic logout preference; using 10 minutes.");
+        return 10;
+    }
+
+    setAutoLogoutMinutes(minutes: number): void {
+        if (!Settings.autoLogoutMinutesOptions.includes(minutes)) {
+            throw new Error("ERROR_INVALID_PARAMETERS");
+        }
+        this.preferences.set("auto-logout-minutes", String(minutes));
+    }
 
     // flag whether PIN setting has changed
     pinChanged: boolean = false;

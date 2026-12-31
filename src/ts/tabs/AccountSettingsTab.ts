@@ -2,6 +2,7 @@ import { PageContext } from "../PageContext";
 import { SettingsTabType, UserInfoResult } from "../TypeDefinitions";
 import { Controls } from "../utils/Controls";
 import { SettingsTab } from "./SettingsTab";
+import { Settings } from "../models/Settings";
 
 export class AccountSettingsTab implements SettingsTab {
     tabType: SettingsTabType = "ACCOUNT_SETTINGS";
@@ -76,6 +77,24 @@ export class AccountSettingsTab implements SettingsTab {
                 });
             }
         }
+        const timeoutRow = Controls.createDiv(grid, "mt-3");
+        Controls.createLabel(timeoutRow, "auto-logout-minutes-id", "form-label", pageContext.locale.translate("AUTO_LOGOUT_TIMEOUT"));
+        const timeoutSelect = Controls.createElement(timeoutRow, "select", "form-select", undefined, "auto-logout-minutes-id") as HTMLSelectElement;
+        for (const minutes of Settings.autoLogoutMinutesOptions) {
+            const option = Controls.createElement(timeoutSelect, "option", undefined, pageContext.locale.translateWithArgs("AUTO_LOGOUT_MINUTES_1", [String(minutes)])) as HTMLOptionElement;
+            option.value = String(minutes);
+        }
+        timeoutSelect.value = String(pageContext.settings.getAutoLogoutMinutes());
+        const timeoutHelp = Controls.createDiv(timeoutRow, "form-text", pageContext.locale.translate("AUTO_LOGOUT_HELP"), "auto-logout-help-id");
+        timeoutSelect.setAttribute("aria-describedby", timeoutHelp.id);
+        timeoutSelect.addEventListener("change", () => {
+            try {
+                pageContext.settings.setAutoLogoutMinutes(Number(timeoutSelect.value));
+                pageContext.updateActivity();
+            } catch (error: unknown) {
+                this.handleError(error, pageContext);
+            }
+        });
         // switch 2FA
         const divRow2FA: HTMLDivElement = Controls.createDiv(grid, "row mt-3");
         const divCol2FA: HTMLDivElement = Controls.createDiv(divRow2FA, "col");
