@@ -12,6 +12,9 @@ export class MarkdownPreview {
             RETURN_DOM_FRAGMENT: true,
             FORBID_TAGS: ["img", "svg", "math", "iframe", "style"]
         });
+        if (fragment === null) {
+            throw new Error("ERROR_DOCUMENT_PREVIEW_FAILED");
+        }
         fragment.querySelectorAll("a[href]").forEach(link => {
             const href = link.getAttribute("href") ?? "";
             if (!/^(https?:\/\/|mailto:|#)/i.test(href)) {

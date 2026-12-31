@@ -44,6 +44,19 @@ beforeEach(() => {
     globalThis.window = { crypto: webcrypto, fetch: async (url, init) => { requests.push({ url, init }); return fetchImpl(url, init); }, addEventListener(type, fn) { if (type === "beforeunload") windowListeners.add(fn); }, removeEventListener(type, fn) { if (type === "beforeunload") windowListeners.delete(fn); } };
 });
 
+test("markdown preview rejects a null sanitizer result instead of showing an empty preview", async () => {
+    const { default: DOMPurify } = await server.ssrLoadModule("dompurify");
+    const { MarkdownPreview } = await server.ssrLoadModule("/src/ts/services/MarkdownPreview.ts");
+    const original = DOMPurify.sanitize;
+    try {
+        DOMPurify.sanitize = () => null;
+        assert.throws(() => MarkdownPreview.render("# Notes", "Image"), /ERROR_DOCUMENT_PREVIEW_FAILED/);
+        const fragment = { querySelectorAll: () => [] };
+        DOMPurify.sanitize = () => fragment;
+        assert.equal(MarkdownPreview.render("# Notes", "Image"), fragment);
+    } finally { DOMPurify.sanitize = original; }
+});
+
 test("private markdown saves ciphertext by item ID and decrypts on download", async () => {
     const original = Security.getEncryptionKeyAsync;
     Security.getEncryptionKeyAsync = async () => "secret";
