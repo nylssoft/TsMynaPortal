@@ -44,10 +44,30 @@ function context() {
     return {
         locale: { translate: key => key, translateError: error => error.message, translateWithArgs: (key, args) => `${key}:${args.join(",")}`, getLanguage: () => "en" },
         authenticationClient: { isLoggedIn: () => true, getToken: () => "token", getUserInfoAsync: async () => ({ email: "test@example.com", photo: null, useLongLivedToken: false, requires2FA: false, allowResetPassword: true }) },
-        settings: { setLastUsedTabType(tab) { this.selected = tab; } },
+        settings: { setLastUsedTabType(tab) { this.selected = tab; }, getAutoLogoutMinutes: () => 10 },
+        updateActivity() { this.activityUpdates = (this.activityUpdates ?? 0) + 1; },
         pageType: "SETTINGS", renderAsync: async function () { this.renders = (this.renders ?? 0) + 1; }
     };
 }
+
+test("account inactivity timeout saves a supported choice and renews activity", async () => {
+    const ctx = context();
+    let saved = 10;
+    ctx.settings.getAutoLogoutMinutes = () => saved;
+    ctx.settings.setAutoLogoutMinutes = minutes => { saved = minutes; };
+    await new AccountSettingsTab().renderAsync(ctx, root, new Element("div"));
+    const select = byId("auto-logout-minutes-id");
+    assert.equal(select.value, "10");
+    assert.deepEqual(select.children.map(option => option.value), ["5", "10", "15", "30", "60"]);
+    assert.equal(select.attributes["aria-describedby"], "auto-logout-help-id");
+    select.value = "30";
+    select.listeners.change();
+    assert.equal(saved, 30);
+    assert.equal(ctx.activityUpdates, 1);
+    root = new Element("root");
+    await new AccountSettingsTab().renderAsync(ctx, root, new Element("div"));
+    assert.equal(byId("auto-logout-minutes-id").value, "30");
+});
 
 test("account settings offers separate navigation without rendering the three sections", async () => {
     const ctx = context();

@@ -11,9 +11,15 @@ import { PasswordItem } from "./models/PasswordItem";
 import { DocumentItem } from "./models/DocumentItem";
 import { Appointment } from "./models/Appointment";
 import { Settings } from "./models/Settings";
-import { FetchHelper } from "./utils/FetchHelper";
 import { UserPreferences } from "./utils/UserPreferences";
 import { getBrowserLanguage } from "./utils/LanguagePreference";
+
+interface LogoutToast {
+    isShown(): boolean;
+    show(): void;
+    hide(): void;
+    dispose(): void;
+}
 
 /**
  * Interface for a page that can be rendered in the application.
@@ -70,8 +76,30 @@ export class PageContext {
     // all page registrations
     private readonly pageRegistrations = new Map<PageType, Page>();
     // auto logout settings
-    readonly autoLogoutWarningSeconds: number = 540;
-    readonly autoLogoutInactiveSeconds: number = 600;
+    private autoLogoutInterval: number | undefined;
+    private autoLogoutToast: LogoutToast | undefined;
+    private autoLogoutTimerElement: HTMLElement | undefined;
+    private lastActivityDateTime: number = Date.now();
+    private inactivityExpired: boolean = false;
+    private readonly activityEvents = ["pointermove", "pointerdown", "keydown", "wheel", "touchmove"] as const;
+    private readonly onUserInteraction = (event: Event): void => {
+        if (!event.isTrusted || document.visibilityState !== "visible") return;
+        if (this.autoLogoutInterval === undefined || this.inactivityExpired) return;
+        const frequent = event.type === "pointermove" || event.type === "wheel" || event.type === "touchmove";
+        if (frequent && Date.now() - this.lastActivityDateTime < 1000) return;
+        this.updateActivity();
+    };
+    private readonly onVisibilityChange = (): void => {
+        if (document.visibilityState === "visible") this.autoLogoutIfInactive();
+    };
+
+    get autoLogoutWarningSeconds(): number {
+        return this.autoLogoutInactiveSeconds - 60;
+    }
+
+    get autoLogoutInactiveSeconds(): number {
+        return this.settings.getAutoLogoutMinutes() * 60;
+    }
 
     /**
      * Registers a page implementation.
@@ -88,8 +116,12 @@ export class PageContext {
      * It also renders the navigation bar if available.
      */
     async renderAsync(): Promise<void> {
+        this.autoLogoutIfInactive();
+        if (this.inactivityExpired) return;
+        const wasMonitoring = this.autoLogoutInterval !== undefined;
+        this.stopAutoLogout();
         await this.syncPreferencesAsync();
-        this.updateActivity();
+        if (!wasMonitoring) this.updateActivity();
         Controls.showElemById("loading-progress-id", true);
         const page: Page | undefined = this.pageRegistrations.get(this.pageType);
         const navBar: Page | undefined = this.pageRegistrations.get("NAVIGATION_BAR");
@@ -123,45 +155,83 @@ export class PageContext {
     }
 
     updateActivity(): void {
-        FetchHelper.lastActivityDateTime = Date.now();
+        this.autoLogoutIfInactive();
+        if (this.inactivityExpired) return;
+        this.lastActivityDateTime = Date.now();
+        if (this.autoLogoutToast?.isShown()) this.autoLogoutToast.hide();
+    }
+
+    private stopAutoLogout(): void {
+        if (this.autoLogoutInterval !== undefined) {
+            window.clearInterval(this.autoLogoutInterval);
+            this.autoLogoutInterval = undefined;
+        }
+        document.removeEventListener("visibilitychange", this.onVisibilityChange);
+        for (const type of this.activityEvents) {
+            document.removeEventListener(type, this.onUserInteraction, true);
+        }
+        this.autoLogoutToast?.dispose();
+        this.autoLogoutToast = undefined;
+        this.autoLogoutTimerElement = undefined;
     }
 
     private async logoutIfInactiveAsync(parent: HTMLElement): Promise<void> {
         if (this.authenticationClient.isLoggedIn()) {
             const userInfo: UserInfoResult = await this.authenticationClient.getUserInfoAsync();
             if (userInfo.usePin || !userInfo.useLongLivedToken) {
-                const toastContainer: HTMLDivElement = Controls.createDiv(parent, "position-fixed top-0 start-50 translate-middle-x");
+                const toastContainer: HTMLDivElement = Controls.createDiv(parent, "toast-container position-fixed top-0 start-50 translate-middle-x");
                 const toast: HTMLDivElement = Controls.createDiv(toastContainer, "toast text-bg-primary", undefined, "toast-logout-id");
                 toast.setAttribute("role", "alert");
                 toast.setAttribute("data-bs-autohide", "false");
                 const toastHeader: HTMLDivElement = Controls.createDiv(toast, "toast-header");
                 Controls.createElement(toastHeader, "strong", "me-auto", this.locale.translate("ATTENTION"));
-                Controls.createElement(toastHeader, "small", "", "", "toast-logout-timer-id");
+                this.autoLogoutTimerElement = Controls.createElement(toastHeader, "small", "", "", "toast-logout-timer-id");
                 const closeButton: HTMLButtonElement = Controls.createButton(toastHeader, "button", "", "btn-close");
                 closeButton.setAttribute("data-bs-dismiss", "toast");
-                closeButton.addEventListener("click", () => this.updateActivity());
                 Controls.createDiv(toast, "toast-body", this.locale.translate("LOGOUT_IF_NOT_ACTIVE"));
-                setInterval(() => this.autoLogoutIfInactive(this), 1000);
+                const bootstrap = (window as Window & {
+                    bootstrap?: { Toast: { getOrCreateInstance(element: HTMLElement): LogoutToast } };
+                }).bootstrap;
+                if (bootstrap) {
+                    this.autoLogoutToast = bootstrap.Toast.getOrCreateInstance(toast);
+                } else {
+                    console.error("Bootstrap is unavailable; automatic logout warning cannot be displayed.");
+                }
+                this.autoLogoutInterval = window.setInterval(() => this.autoLogoutIfInactive(), 1000);
+                document.addEventListener("visibilitychange", this.onVisibilityChange);
+                for (const type of this.activityEvents) {
+                    document.addEventListener(type, this.onUserInteraction, { capture: true, passive: true });
+                }
+                this.autoLogoutIfInactive();
             }
         }
     }
 
-    private autoLogoutIfInactive(pageContext: PageContext): void {
+    private autoLogoutIfInactive(): void {
+        if (this.autoLogoutInterval === undefined) return;
+        if (!this.authenticationClient.isLoggedIn()) {
+            this.stopAutoLogout();
+            return;
+        }
         const now: number = Date.now();
-        const diff: number = Math.floor((now - FetchHelper.lastActivityDateTime) / 1000);
-        if (diff >= pageContext.autoLogoutWarningSeconds) {
-            const toast: HTMLDivElement = document.getElementById("toast-logout-id") as HTMLDivElement;
-            const bsToast = (window as any).bootstrap?.Toast?.getOrCreateInstance(toast)!;
-            if (!bsToast.isShown()) {
-                bsToast.show();
+        const diff: number = Math.floor((now - this.lastActivityDateTime) / 1000);
+        const remain: number = Math.max(0, this.autoLogoutInactiveSeconds - diff);
+        if (remain === 0) {
+            this.inactivityExpired = true;
+            this.stopAutoLogout();
+            window.sessionStorage.clear();
+            window.location.reload();
+            return;
+        }
+        if (diff >= this.autoLogoutWarningSeconds) {
+            if (this.autoLogoutTimerElement) {
+                this.autoLogoutTimerElement.textContent = this.locale.translateWithArgs("SECONDS_LEFT_1", [`${remain}`]);
             }
-            const remain: number = Math.max(0, pageContext.autoLogoutInactiveSeconds - diff);
-            const timerElem: HTMLElement = document.getElementById("toast-logout-timer-id") as HTMLElement;
-            timerElem.textContent = pageContext.locale.translateWithArgs("SECONDS_LEFT_1", [`${remain}`]);
-            if (remain == 0) {
-                window.sessionStorage.clear();
-                window.location.reload();
+            if (this.autoLogoutToast && !this.autoLogoutToast.isShown()) {
+                this.autoLogoutToast.show();
             }
+        } else if (this.autoLogoutToast?.isShown()) {
+            this.autoLogoutToast.hide();
         }
     }
 }
