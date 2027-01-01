@@ -30,6 +30,8 @@ export interface Page {
 
     readonly pageType: PageType;
 
+    resetSession?(): void;
+
     /**
      * Renders the page asynchronously.
      * 
@@ -50,17 +52,17 @@ export class PageContext {
     // theme
     readonly theme: Theme = new Theme(this.preferences);
     // authentication
-    readonly authenticationClient: AuthenticationClient = new AuthenticationClient();
+    readonly authenticationClient: AuthenticationClient = new AuthenticationClient(() => this.resetSession());
     // models
-    readonly desktop: Desktop = new Desktop(this.preferences);
-    readonly contact: Contact = new Contact();
-    readonly note: Note = new Note(this.preferences);
-    readonly passwordItem: PasswordItem = new PasswordItem();
-    readonly diary: Diary = new Diary();
-    readonly documentItem: DocumentItem = new DocumentItem();
-    readonly appointment: Appointment = new Appointment();
-    readonly vote: Appointment = new Appointment();
-    readonly settings: Settings = new Settings(this.preferences);
+    desktop: Desktop = new Desktop(this.preferences);
+    contact: Contact = new Contact();
+    note: Note = new Note(this.preferences);
+    passwordItem: PasswordItem = new PasswordItem();
+    diary: Diary = new Diary();
+    documentItem: DocumentItem = new DocumentItem();
+    appointment: Appointment = new Appointment();
+    vote: Appointment = new Appointment();
+    settings: Settings = new Settings(this.preferences);
     administrationTab: "REGISTRATIONS" | "USERS" = "REGISTRATIONS";
     managedUserId: number | null = null;
     // flag whether a page with a back button has changed data
@@ -108,6 +110,29 @@ export class PageContext {
      */
     registerPage(page: Page): void {
         this.pageRegistrations.set(page.pageType, page);
+    }
+
+    private resetSession(): void {
+        this.stopAutoLogout();
+        this.preferences.setUser(null);
+        this.preferenceUserId = undefined;
+        this.desktop = new Desktop(this.preferences);
+        this.contact = new Contact();
+        this.note = new Note(this.preferences);
+        this.passwordItem = new PasswordItem();
+        this.diary = new Diary();
+        this.documentItem = new DocumentItem();
+        this.appointment = new Appointment();
+        this.vote = new Appointment();
+        this.settings = new Settings(this.preferences);
+        this.administrationTab = "REGISTRATIONS";
+        this.managedUserId = null;
+        this.dataChanged = false;
+        this.dataEmail = "";
+        this.markdownPages = [];
+        this.secureAccountNotice = null;
+        this.deleteAccountNotice = null;
+        for (const page of this.pageRegistrations.values()) page.resetSession?.();
     }
 
     /**

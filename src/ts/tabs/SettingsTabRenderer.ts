@@ -10,6 +10,10 @@ export class SettingsTabRenderer {
         this.tabRegistrations.push(tab);
     }
 
+    resetSession(): void {
+        for (const tab of this.tabRegistrations) tab.resetSession?.();
+    }
+
     async renderTabsAsync(pageContext: PageContext, parent: HTMLElement, alertDiv: HTMLDivElement): Promise<void> {
         const isAuthenticated: boolean = pageContext.authenticationClient.isLoggedIn();
         let currentTabType: SettingsTabType = pageContext.settings.getLastUsedTabType();

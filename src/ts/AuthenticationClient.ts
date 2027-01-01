@@ -24,10 +24,12 @@ export class AuthenticationClient {
 
     private lastLoginDate: Date | null = null;
 
+    private sessionGeneration = 0;
+
     /**
      * Initializes the authentication client by loading the auth result and long-lived token from storage.
      */
-    public constructor() {
+    public constructor(private readonly onSessionEnd?: () => void) {
         const item: string | null = window.sessionStorage.getItem("authresult");
         this.authResult = item != null ? JSON.parse(item) : null;
         const ll: string | null = window.localStorage.getItem("pwdman-lltoken");
@@ -137,6 +139,7 @@ export class AuthenticationClient {
     }
 
     private clearLocalSession(expectedLongLivedToken?: string | null): void {
+        this.sessionGeneration++;
         this.authResult = null;
         this.lltoken = null;
         this.userInfo = null;
@@ -146,6 +149,8 @@ export class AuthenticationClient {
         if (expectedLongLivedToken === undefined || window.localStorage.getItem("pwdman-lltoken") === expectedLongLivedToken) {
             window.localStorage.removeItem("pwdman-lltoken");
         }
+        this.useLongLivedToken = false;
+        this.onSessionEnd?.();
     }
 
     public async secureAccountAsync(password: string, language: string): Promise<"secured" | "uncertain" | "session-changed"> {
@@ -350,8 +355,11 @@ export class AuthenticationClient {
         if (this.userInfo == null) {
             const token: string | null = this.getToken();
             if (token == null) throw new Error("ERROR_INVALID_PARAMETERS");
+            const generation = this.sessionGeneration;
             const resp = await FetchHelper.fetchAsync('/api/pwdman/user?details=true', { headers: { 'token': token } });
-            this.userInfo = await resp.json() as UserInfoResult;
+            const user = await resp.json() as UserInfoResult;
+            if (this.sessionGeneration !== generation || this.getToken() !== token) throw new Error("ERROR_INVALID_TOKEN");
+            this.userInfo = user;
         }
         return this.userInfo;
     }

@@ -11,14 +11,21 @@ export class SettingsPage implements Page {
 
     pageType: PageType = "SETTINGS";
 
-    private readonly tabRenderer: SettingsTabRenderer = new SettingsTabRenderer();
+    private tabRenderer: SettingsTabRenderer = this.createTabRenderer();
 
-    constructor() {
-        this.tabRenderer.registerTab(new ViewSettingsTab());
-        this.tabRenderer.registerTab(new AccountSettingsTab());
-        this.tabRenderer.registerTab(new AccountInformationTab());
-        this.tabRenderer.registerTab(new AccountDataTab("ACCOUNT_EXPORT"));
-        this.tabRenderer.registerTab(new AccountDataTab("ACCOUNT_IMPORT"));
+    private createTabRenderer(): SettingsTabRenderer {
+        const renderer = new SettingsTabRenderer();
+        renderer.registerTab(new ViewSettingsTab());
+        renderer.registerTab(new AccountSettingsTab());
+        renderer.registerTab(new AccountInformationTab());
+        renderer.registerTab(new AccountDataTab("ACCOUNT_EXPORT"));
+        renderer.registerTab(new AccountDataTab("ACCOUNT_IMPORT"));
+        return renderer;
+    }
+
+    resetSession(): void {
+        this.tabRenderer.resetSession();
+        this.tabRenderer = this.createTabRenderer();
     }
 
     async renderAsync(parent: HTMLElement, pageContext: PageContext): Promise<void> {

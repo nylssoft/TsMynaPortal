@@ -18,17 +18,23 @@ export class DesktopPage implements Page {
 
     pageType: PageType = "DESKTOP";
 
-    private readonly tabRenderer: DesktopTabRenderer = new DesktopTabRenderer();
+    private tabRenderer: DesktopTabRenderer = this.createTabRenderer();
 
-    constructor() {
-        this.tabRenderer.registerTab(new BirthdayTab());
-        this.tabRenderer.registerTab(new ContactTab());
-        this.tabRenderer.registerTab(new NoteTab());
-        this.tabRenderer.registerTab(new PasswordTab());
-        this.tabRenderer.registerTab(new DiaryTab());
-        this.tabRenderer.registerTab(new DocumentTab())
-        this.tabRenderer.registerTab(new AppointmentTab())
-        this.tabRenderer.registerTab(new WeatherTab());
+    private createTabRenderer(): DesktopTabRenderer {
+        const renderer = new DesktopTabRenderer();
+        renderer.registerTab(new BirthdayTab());
+        renderer.registerTab(new ContactTab());
+        renderer.registerTab(new NoteTab());
+        renderer.registerTab(new PasswordTab());
+        renderer.registerTab(new DiaryTab());
+        renderer.registerTab(new DocumentTab());
+        renderer.registerTab(new AppointmentTab());
+        renderer.registerTab(new WeatherTab());
+        return renderer;
+    }
+
+    resetSession(): void {
+        this.tabRenderer = this.createTabRenderer();
     }
 
     async renderAsync(parent: HTMLElement, pageContext: PageContext): Promise<void> {

@@ -15,6 +15,10 @@ export class AccountDataTab implements SettingsTab {
         this.panel = tabType === "ACCOUNT_EXPORT" ? new AccountExport() : new AccountImport();
     }
 
+    resetSession(): void {
+        if (this.panel instanceof AccountExport) this.panel.dispose();
+    }
+
     async renderAsync(context: PageContext, parent: HTMLElement, alertDiv: HTMLDivElement): Promise<void> {
         if (!context.authenticationClient.isLoggedIn()) return;
         Controls.createHeading(parent, 4, "mt-3 mb-3", context.locale.translate(this.tabType));

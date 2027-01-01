@@ -21,6 +21,15 @@ export class AccountExport {
     private message = "";
     private error: unknown;
     private refresh: (() => void) | null = null;
+    private disposed = false;
+
+    dispose(): void {
+        this.disposed = true;
+        this.refresh = null;
+        if (this.url) URL.revokeObjectURL(this.url);
+        this.url = null;
+        this.ownerId = null;
+    }
 
     render(parent: HTMLElement, context: PageContext, accountUserId: number | null): void {
         const locale = context.locale;
@@ -110,6 +119,7 @@ export class AccountExport {
                 const user = await context.authenticationClient.getUserInfoAsync();
                 if (user.id !== accountUserId) throw new Error("ERROR_INVALID_TOKEN");
                 const onProgress: ExportProgress = (completed, total) => {
+                    if (this.disposed || !context.authenticationClient.isLoggedIn() || context.authenticationClient.getToken() !== token) throw new Error("ERROR_INVALID_TOKEN");
                     this.completed = completed;
                     this.total = total;
                     this.message = total === 0 ? "ACCOUNT_EXPORT_LOADING" : completed === total ? "ACCOUNT_EXPORT_PACKAGING" : "ACCOUNT_EXPORT_PROGRESS_1_2";
@@ -123,7 +133,7 @@ export class AccountExport {
                 };
                 const blob = kind === "passwords" ? await PasswordsExportService.exportAsync(token, user, onProgress, passphrase) :
                     await exporters[kind](token, user, onProgress);
-                if (!context.authenticationClient.isLoggedIn() || context.authenticationClient.getToken() !== token) throw new Error("ERROR_INVALID_TOKEN");
+                if (this.disposed || !context.authenticationClient.isLoggedIn() || context.authenticationClient.getToken() !== token) throw new Error("ERROR_INVALID_TOKEN");
                 if (blob === null) {
                     this.message = "ACCOUNT_EXPORT_EMPTY";
                 } else {

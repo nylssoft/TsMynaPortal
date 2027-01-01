@@ -14,14 +14,18 @@ export class DocumentTab implements DesktopTab {
     private downloadMessage = "";
 
     async renderAsync(pageContext: PageContext, parent: HTMLElement, alertDiv: HTMLDivElement): Promise<void> {
+        const documentItem = pageContext.documentItem;
         try {
             const token: string = pageContext.authenticationClient.getToken()!;
             const user: UserInfoResult = await pageContext.authenticationClient.getUserInfoAsync();
-            pageContext.documentItem.all = await DocumentService.getDocumentItemsAsync(token, user, pageContext.documentItem.containerId);
-            let volume: DocumentItemResult | undefined = DocumentService.getVolume(pageContext.documentItem.all);
+            const items = await DocumentService.getDocumentItemsAsync(token, user, documentItem.containerId);
+            if (pageContext.documentItem !== documentItem) return;
+            documentItem.all = items;
+            let volume: DocumentItemResult | undefined = DocumentService.getVolume(documentItem.all);
             if (volume == undefined) {
                 volume = await DocumentService.createVolumeAsync(token, pageContext.locale.translate("TEXT_DOCUMENTS"));
-                pageContext.documentItem.all.push(volume);
+                if (pageContext.documentItem !== documentItem) return;
+                documentItem.all.push(volume);
             }
             pageContext.documentItem.containerId = pageContext.documentItem.containerId || volume.id;
             const path: DocumentItemResult[] = DocumentService.getPath(pageContext.documentItem.containerId, pageContext.documentItem.all);
@@ -130,7 +134,7 @@ export class DocumentTab implements DesktopTab {
             Controls.createDiv(downloadAlert, undefined, undefined, "download-alert-text-id");
         }
         catch (error: Error | unknown) {
-            this.handleError(error, pageContext);
+            if (pageContext.documentItem === documentItem) this.handleError(error, pageContext);
         }
     }
 
